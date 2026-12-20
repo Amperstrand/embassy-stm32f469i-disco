@@ -115,13 +115,39 @@ run_hil.sh                   — unified HIL runner (all phases, JSON output, CI
 
 ## Key Dependencies
 
-- `embassy-stm32` @ `84444a19` (upstream embassy-rs)
-- `stm32-fmc` 0.4.0 — SDRAM controller
-- `nt35510` 0.1.0 — DSI display controller
-- `embedded-display-controller` 0.2.0
-- `embedded-graphics` 0.8
-- `embassy-usb` @ `84444a19` — USB CDC
-- `stm32-metapac` 21 — Raw peripheral access (ADC, DMA, RNG)
+What `Cargo.lock` resolves at `main`, read by a tool and never typed from
+memory — this section once said `embassy-stm32 @ 84444a19` (upstream
+embassy-rs) and `nt35510 0.1.0`, and the manifest said neither. The reader
+is `scripts/stack-pins.py` in `Amperstrand/hackathon-tooling` (`--check`
+fails when a crate resolves twice or the fleet's locks disagree); the pin
+policy, and why the fleet holds the March 2026 embassy release set and not
+December's, is that repository's `docs/handbook/stack-pins.md`.
+
+| crate | resolved | why that one |
+|---|---|---|
+| `embassy-stm32` | 0.6.0 | the newest release (2026-03-20); it asks for `embassy-usb-synopsys-otg` 0.3.x and `embassy-usb-driver` 0.2.x |
+| `embassy-usb` | 0.6.0 | the newest on that driver line. 0.7.0 (2026-12-07) needs a driver line the released HAL cannot build |
+| `embassy-usb-synopsys-otg` | 0.3.3 | |
+| `embassy-time` | 0.5.2 | |
+| `embassy-executor` | 0.10.0 | dev; the newest |
+| `embassy-sync` | 0.8.0 | dev; 0.9.0 belongs to the 0.7 wave |
+| `embedded-test` | 0.7.3 | dev; the on-target HIL runner |
+| `nt35510` | 0.2.1 | git `Amperstrand/nt35510`, rev `49a372c` = tag `v0.2.1`; crates.io has 0.1.0 only |
+| `otm8009a` | 0.1.0 | |
+| `stm32-fmc` | 0.4.0 | SDRAM controller |
+| `embedded-display-controller` | 0.2.0 | |
+| `stm32-metapac` | 21.0.0 | raw peripheral access (ADC, DMA, RNG) |
+
+A refresh inside the release set is a pull request of its own: the
+lockfile, CI as below, and a changelog line saying what moved. The move to
+the next wave (`embassy-usb` 0.7, with its CCID class) is one move for the
+whole fleet, this BSP first and on the board. `usb-loadtest/` is its rig: a
+standalone CDC firmware that builds against upstream `main` through
+`[patch.crates-io]` and lists the API deltas met on the way
+(`usb-loadtest/README.md`; last verified on the board 2026-08-30 — 64 MiB
+of CDC round-trips, with the note that the IN-endpoint hang fix of the
+archived `Amperstrand/embassy` fork is obsolete on the rewritten driver).
+Re-run it when the wave moves.
 
 ## Clock Configurations
 

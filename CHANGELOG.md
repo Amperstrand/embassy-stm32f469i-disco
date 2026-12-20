@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies refreshed within their compatible ranges (`cargo update`;
+  66 version changes, 157 → 151 packages, no source change). Of the direct
+  dependencies: `embassy-time` 0.5.1 → 0.5.2, `embedded-test` 0.7.1 →
+  0.7.3, `defmt` 1.0.1 → 1.2.0, `defmt-rtt` 1.1.0 → 1.3.1, `cortex-m`
+  0.7.7 → 0.7.10, `cortex-m-rt` 0.7.5 → 0.7.7, `heapless` 0.9.2 → 0.9.4;
+  transitively `embassy-usb-driver` 0.2.1 → 0.2.2 and
+  `embassy-time-driver` 0.2.2 → 0.2.3. Every changed package is under an
+  MIT, Apache-2.0 or BSD licence (`cargo metadata --locked`, read for
+  each). The embassy crates stay on the March 2026 release set — the
+  policy and its reason are in `AGENTS.md`, "Key Dependencies". Verified
+  as CI runs it (six feature combos, examples, tests linked, clippy, fmt,
+  doc); **not run on a board** — the next window owes it.
+
+### Documentation
+
+- `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
+  names the reader; it had said `embassy-stm32 @ 84444a19` and
+  `nt35510 0.1.0`.
+
 ## [0.2.0] - 2026-05-08
 
 ### Added
