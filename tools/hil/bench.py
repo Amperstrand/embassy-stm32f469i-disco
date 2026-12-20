@@ -34,6 +34,7 @@ tracking issue for the identity), BSP_BOARDS_TOML (the fips-lab registry).
 from __future__ import annotations
 
 import argparse
+import fcntl
 import os
 import subprocess
 import sys
@@ -103,6 +104,38 @@ def note(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
+class _ReadOnlyBenchLock:
+    """The bench flock on a read-only descriptor, for a lock file this user
+    cannot write. flock(2) grants LOCK_EX on an O_RDONLY descriptor, so the
+    exclusion is the same; only the holder note cannot be written, so this
+    run's identity is on the coordinator's place comment instead. Needed
+    because the stock BenchLock opens the file O_RDWR: a lock file created
+    by a root session with mode 0644 locks every other user out of the lock
+    itself (found 2026-12-20; the fix in tollgate-lab is separate)."""
+
+    def __init__(self, path: str):
+        self.fd = os.open(path, os.O_RDONLY)
+        fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        fcntl.flock(self.fd, fcntl.LOCK_UN)
+        os.close(self.fd)
+
+
+def bench_lock():
+    """BenchLock first: the stock one when the lock file lets this user write
+    its holder note, the read-only flock otherwise."""
+    try:
+        return acquire_bench_lock("amperstrand-bench")
+    except PermissionError as error:
+        note(f"BenchLock: the lock file is not writable by this user ({error}); "
+             "taking the flock read-only — this run's identity is on the place comment")
+        return _ReadOnlyBenchLock("/tmp/amperstrand-bench.lock")
+
+
 def _st_flash(*args: str, timeout: int = 300) -> subprocess.CompletedProcess:
     result = subprocess.run(
         ["st-flash", "--connect-under-reset", *args],
@@ -167,7 +200,7 @@ def main() -> int:
     purpose = " ".join(["run_hil", *hil_args]) or "run_hil (all phases)"
     identity = f"embassy-stm32f469i-disco#{ISSUE or 'hil'}~est=45m~{purpose}"
 
-    with acquire_bench_lock("amperstrand-bench"):
+    with bench_lock():
         hygiene = ensure_run_headroom()
         if hygiene.acted:
             note(f"disk hygiene: {hygiene.actions}")
@@ -198,8 +231,9 @@ def main() -> int:
                 note("restoring pre-session F469 image")
                 restore_stm32(backup)
                 note("restore done")
-            lg(["set-comment", f"window closed {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} "
-                               "UTC: the board carries the last image run_hil.sh left"])
+            closing = ("info only: nothing was run, the board carries what it did"
+                       if info_only else "the board carries the last image run_hil.sh left")
+            lg(["set-comment", f"window closed {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} UTC: {closing}"])
             lg(["release"])
             note(f"place {PLACE} released")
 
