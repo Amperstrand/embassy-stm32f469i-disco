@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import fcntl
 import os
+import re
 import subprocess
 import sys
 import time
@@ -102,6 +103,26 @@ def lg(args: list[str], timeout_s: int = 15) -> subprocess.CompletedProcess:
 
 def note(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+STLINK_VIDPID = "0483:374b"  # ST-LINK/V2-1, the Discovery board's on-board debugger
+STLINK_SERIAL_IN_PATH = re.compile(r"STLink_([0-9A-Za-z]+)-if")
+
+
+def resolve_probe() -> str | None:
+    """probe-rs's selector for the board's ST-Link, read from the board's place.
+
+    The place's console resource is the ST-Link's own serial port, so the
+    port path carries the ST-Link's serial; nothing is hardcoded here — the
+    serial lives in the bench's exporter config, the bench's single source
+    of truth. With more than one probe on a host, probe-rs must be told
+    which one (PROBE_RS_PROBE), or it asks and reads an empty answer.
+    """
+    shown = lg(["show"], timeout_s=30).stdout
+    found = STLINK_SERIAL_IN_PATH.search(shown)
+    if not found:
+        return None
+    return f"{STLINK_VIDPID}:{found.group(1)}"
 
 
 class _ReadOnlyBenchLock:
@@ -212,6 +233,17 @@ def main() -> int:
                              f"{acquired.stderr.strip()[-300:]}")
         lg(["set-comment", f"{identity} (window per the owner's rule for labgrid "
                            "development boards: no backup, the last image stays)"])
+
+        # The board's ST-Link, from the board's place, so that probe-rs does
+        # not have to ask which probe (PROBE_RS_PROBE is read by every
+        # probe-rs command, cargo's runner included).
+        probe = resolve_probe()
+        if probe:
+            os.environ["PROBE_RS_PROBE"] = probe
+            note(f"probe-rs probe: {probe} (the board's ST-Link, from the place)")
+        else:
+            note("no ST-Link serial in the place's resources; PROBE_RS_PROBE left unset "
+                 "(run_hil.sh fails fast if the host has more than one probe)")
 
         backup = None
         try:
