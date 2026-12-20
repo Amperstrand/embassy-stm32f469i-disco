@@ -15,9 +15,14 @@ one place, one wrapper**:
 2. **The board's place** — `f469-specter-film` on the canonical
    coordinator (`192.168.13.208:20408`): its resource is the ST-Link's
    console port, so acquiring it holds the whole board, the debug port
-   this BSP flashes through included. The wrapper sets an identity comment
-   on acquire (`<project>#<issue>~est=<duration>~<purpose>`, the
-   conwrt-bench `bench_take.py` shape) and a closing one on release. The
+   this BSP flashes through included. The wrapper signs every call with
+   `LG_USERNAME='<project>#<issue>~est=<duration>~<purpose>'` — the bench's
+   convention (conwrt-bench `docs/labgrid-coordination.md`, "Identify and
+   release your holds"), so that `who` shows who, why and how long — and
+   sets a comment on the place on acquire and a closing one on release
+   (the comment is what stays after the release). A signed hold is
+   released only under the same signed name: the identity is the
+   coordinator's user. The
    BSP creates no place of its own: `bsp-f469-hil` was a per-project
    place on the retired coordinator `192.168.13.221`, bound to a microfips
    exporter token the canonical coordinator does not have.
