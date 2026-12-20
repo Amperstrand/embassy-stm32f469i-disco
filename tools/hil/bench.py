@@ -34,7 +34,6 @@ tracking issue for the identity), BSP_BOARDS_TOML (the fips-lab registry).
 from __future__ import annotations
 
 import argparse
-import fcntl
 import os
 import re
 import subprocess
@@ -136,36 +135,20 @@ def resolve_probe() -> str | None:
     return f"{STLINK_VIDPID}:{found.group(1)}"
 
 
-class _ReadOnlyBenchLock:
-    """The bench flock on a read-only descriptor, for a lock file this user
-    cannot write. flock(2) grants LOCK_EX on an O_RDONLY descriptor, so the
-    exclusion is the same; only the holder note cannot be written, so this
-    run's identity is on the coordinator's place comment instead. Needed
-    because the stock BenchLock opens the file O_RDWR: a lock file created
-    by a root session with mode 0644 locks every other user out of the lock
-    itself (found 2026-12-20; the fix in tollgate-lab is separate)."""
-
-    def __init__(self, path: str):
-        self.fd = os.open(path, os.O_RDONLY)
-        fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_exc):
-        fcntl.flock(self.fd, fcntl.LOCK_UN)
-        os.close(self.fd)
-
-
 def bench_lock():
-    """BenchLock first: the stock one when the lock file lets this user write
-    its holder note, the read-only flock otherwise."""
+    """BenchLock first: the stock one. A lock file this user cannot write is
+    an error, and the run stops: a bench lock that is not taken is no lock,
+    which is the collision it exists to prevent. The stock makes its file
+    0o666 (tollgate-lab #37); a file that is not was made before that, or
+    by an older copy: `chmod 666` it, or pull tollgate-lab."""
     try:
         return acquire_bench_lock("amperstrand-bench")
     except PermissionError as error:
-        note(f"BenchLock: the lock file is not writable by this user ({error}); "
-             "taking the flock read-only — this run's identity is on the place comment")
-        return _ReadOnlyBenchLock("/tmp/amperstrand-bench.lock")
+        raise BenchError(
+            f"the bench lock file is not writable by this user ({error}): it is meant to "
+            "be 0o666 (tollgate-lab #37 makes it so) — chmod 666 it, or pull tollgate-lab; "
+            "not running without the lock"
+        ) from error
 
 
 def _st_flash(*args: str, timeout: int = 300) -> subprocess.CompletedProcess:
