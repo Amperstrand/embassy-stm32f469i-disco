@@ -338,6 +338,13 @@ run_rtt_test() {
     if [ -z "$elf_path" ] || [ ! -f "$elf_path" ]; then
         fail "$example: cargo did not say where it put the ELF (see $build_log)" >&2
         TOTAL_FAILED=$((TOTAL_FAILED + 1))
+        # Recorded as a failed build is: the phase's count and its JSON say so too.
+        JSON_RTT_TESTS=$(echo "$JSON_RTT_TESTS" | python3 -c "
+import json,sys
+tests=json.load(sys.stdin)
+tests.append({'name':'$example','status':'BUILD_FAILED'})
+print(json.dumps(tests))" 2>/dev/null || echo "$JSON_RTT_TESTS")
+        PHASE_RESULTS+=("FAIL:$example")
         return 1
     fi
 
@@ -555,6 +562,13 @@ run_usb_test() {
     if [ -z "$elf_path" ] || [ ! -f "$elf_path" ]; then
         fail "$example: cargo did not say where it put the ELF (see $build_log)" >&2
         TOTAL_FAILED=$((TOTAL_FAILED + 1))
+        # Recorded as a failed build is: the phase's count and its JSON say so too.
+        JSON_USB_TESTS=$(echo "$JSON_USB_TESTS" | python3 -c "
+import json,sys
+tests=json.load(sys.stdin)
+tests.append({'name':'$example','status':'BUILD_FAILED'})
+print(json.dumps(tests))" 2>/dev/null || echo "$JSON_USB_TESTS")
+        PHASE_RESULTS+=("FAIL:$example")
         return 1
     fi
     local bin_path
