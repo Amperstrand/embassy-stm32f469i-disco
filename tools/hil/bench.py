@@ -1,22 +1,34 @@
 """Bench-wrapped HIL for the STM32F469I-DISCO BSP (Amperstrand bench pattern).
 
 The BSP's own ./run_hil.sh runs the three on-target phases; this wrapper
-adds the bench contract the shared F469 board demands (gm65/micronuts
-tools/hil lineage — blessed copy):
+adds the bench contract around them — one board, one place, one wrapper
+(2026-12-20):
 
-    BenchLock FIRST -> labgrid place (the stlink BenchSerialToken; acquiring
-    it excludes micronuts-qr-rig / gm65-qr-loopback) -> 2 MiB image backup
-    -> ./run_hil.sh <args> -> image restore -> release.
+    BenchLock FIRST -> the board's place on the canonical coordinator
+    (identity comment) -> ./run_hil.sh <args> -> closing comment -> release.
 
-The F469 is a shared board (microfips f469-mcu; micronuts/gm65 flash it
-too): never skip the backup/restore. Safety gate: fips-lab boards.toml
+The place is the board's, not the BSP's: the F469 on ai-legion-small is
+`f469-specter-film` (its ST-Link's console port is the resource, so the
+place holds the whole board, the debug port included). Every project that
+touches a board acquires the board's place; none creates a place of its
+own. The old `bsp-f469-hil` place was a per-project place on a retired
+coordinator, bound to a microfips exporter token that the canonical
+coordinator does not have.
+
+The board is a labgrid development board: nothing of value is expected on
+it, so the wrapper does not back up or restore by default (owner's rule,
+2026-12-20) — the last image run_hil.sh left stays. `--backup` reads the
+2 MiB back first and restores it after. Safety gate: fips-lab boards.toml
 (key "stm32f469i-disco" must permit "flash").
 
 Usage:
     python3 tools/hil/bench.py -- --list        # passthrough info args only
     python3 tools/hil/bench.py -- --skip usb    # phases 1-2 (no USB serial)
     python3 tools/hil/bench.py -- --phase hil   # embedded-test phase only
-    python3 tools/hil/bench.py --keep -- --phase rtt   # iterate, no restore
+    python3 tools/hil/bench.py --backup -- --phase rtt   # with backup/restore
+
+Environment: LABGRID_COORDINATOR, LABGRID_PLACE, BSP_HIL_ISSUE (the
+tracking issue for the identity), BSP_BOARDS_TOML (the fips-lab registry).
 """
 
 from __future__ import annotations
@@ -37,9 +49,22 @@ BOARDS_TOML = Path(os.environ.get(
     REPO_ROOT.parent / "fips-lab" / "fips_lab" / "boards.toml",
 ))
 
-COORDINATOR = os.environ.get("LABGRID_COORDINATOR", "192.168.13.221:20408")
-EXPORTER_NAME = os.environ.get("LABGRID_EXPORTER_NAME", "ai-legion-small-microfips")
-PLACE = "bsp-f469-hil"
+# One board, one place, one coordinator (2026-12-20). The coordinator is
+# the canonical one (conwrt-bench docs/labgrid-coordination.md: "One
+# coordinator now rules them all"); the old default, 192.168.13.221, is a
+# retired coordinator that refuses connections. The place is the board's:
+# the F469 on ai-legion-small is `f469-specter-film` there, whose resource
+# is the ST-Link's own console port — the same ST-Link this wrapper flashes
+# through — so acquiring it holds the whole board. The BSP no longer
+# creates a place of its own (`bsp-f469-hil`, a per-project place on the
+# retired coordinator, bound to a microfips exporter token): every project
+# that touches a board acquires the board's place, and nothing else.
+COORDINATOR = os.environ.get("LABGRID_COORDINATOR", "192.168.13.208:20408")
+PLACE = os.environ.get("LABGRID_PLACE", "f469-specter-film")
+# The identity the coordinator shows while the place is held:
+# `<project>#<issue>~est=<duration>~<purpose>` (conwrt-bench
+# tools/bench_take.py). The issue is the tracking issue of the run, if any.
+ISSUE = os.environ.get("BSP_HIL_ISSUE", "")
 BACKUP_DIR = Path(__file__).parent / "results"
 
 STM32_REGISTRY_KEY = "stm32f469i-disco"  # gitleaks:allow board alias, not a credential
@@ -123,7 +148,13 @@ def wait_for_probe(timeout_s: float = 20.0) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--keep", action="store_true", help="skip image restore")
+    ap.add_argument(
+        "--backup", action="store_true",
+        help="read the board's 2 MiB of flash first and restore it after (off by "
+             "default: a labgrid development board is expected to carry nothing "
+             "of value — owner's rule, 2026-12-20)",
+    )
+    ap.add_argument("--keep", action="store_true", help="with --backup: skip the restore")
     ap.add_argument("run_hil_args", nargs=argparse.REMAINDER,
                     help="args after '--' pass through to ./run_hil.sh")
     args = ap.parse_args()
@@ -133,6 +164,8 @@ def main() -> int:
 
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     require_board(STM32_REGISTRY_KEY, "flash")
+    purpose = " ".join(["run_hil", *hil_args]) or "run_hil (all phases)"
+    identity = f"embassy-stm32f469i-disco#{ISSUE or 'hil'}~est=45m~{purpose}"
 
     with acquire_bench_lock("amperstrand-bench"):
         hygiene = ensure_run_headroom()
@@ -140,11 +173,16 @@ def main() -> int:
             note(f"disk hygiene: {hygiene.actions}")
 
         acquired = lg(["acquire"])
-        note(f"place acquire rc={acquired.returncode}")
+        note(f"place {PLACE} acquire rc={acquired.returncode}")
+        if acquired.returncode != 0:
+            raise BenchError(f"could not acquire {PLACE} on {COORDINATOR}: "
+                             f"{acquired.stderr.strip()[-300:]}")
+        lg(["set-comment", f"{identity} (window per the owner's rule for labgrid "
+                           "development boards: no backup, the last image stays)"])
 
         backup = None
         try:
-            if not info_only:
+            if args.backup and not info_only:
                 backup = BACKUP_DIR / f"f469-backup-{time.strftime('%Y%m%d-%H%M%S')}.bin"
                 note(f"backing up F469 -> {backup}")
                 backup_stm32(backup)
@@ -160,8 +198,10 @@ def main() -> int:
                 note("restoring pre-session F469 image")
                 restore_stm32(backup)
                 note("restore done")
+            lg(["set-comment", f"window closed {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} "
+                               "UTC: the board carries the last image run_hil.sh left"])
             lg(["release"])
-            note("place released")
+            note(f"place {PLACE} released")
 
 
 if __name__ == "__main__":
