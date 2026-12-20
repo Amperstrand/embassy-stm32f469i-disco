@@ -97,6 +97,7 @@ examples/
 tests/
 ├── usb_cdc_stress.py        — Host-side USB stress test (pyserial, 600 packets)
 ├── usb_cdc_test.py          — Host-side USB CDC test monitor (pyserial, parses PASS/FAIL)
+├── usb_cdc_echo.py          — Echo check for async_cdc_minimal (sends, expects ECHO: + the bytes)
 └── results/                 — Stress test JSON results (gitignored)
 
 run_tests.sh                 — probe-rs based runner (all non-USB tests)

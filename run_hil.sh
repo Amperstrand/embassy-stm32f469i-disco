@@ -313,12 +313,40 @@ RTT_TIMEOUTS[test_visual_interactive]=600
 
 RTT_TESTS=(extensive_hw_test hw_diag board_blinky test_visual_interactive)
 
+# The file cargo built for an example of this crate, read from cargo's own message: a
+# target-dir set in any config, or in the environment (CARGO_TARGET_DIR), hides it from a
+# guess under ./target — on the bench host a target-dir is set in ~/.cargo/config.toml.
+# Empty if cargo did not say.
+artifact_path() {
+    cargo build --release --example "$1" --target "$TARGET" --message-format=json-render-diagnostics 2>/dev/null |
+        python3 -c '
+import json, sys
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("reason") == "compiler-artifact" and m.get("target", {}).get("name") == sys.argv[1] and m.get("executable"):
+        print(m["executable"])
+        break' "$1"
+}
+
 run_rtt_test() {
     local example=$1
     local timeout=${RTT_TIMEOUTS[$example]:-60}
     local log_file="${LOG_DIR}/phase2_${example}.log"
     local build_log="${LOG_DIR}/phase2_${example}_build.log"
-    local elf_path="target/${TARGET}/release/examples/${example}"
+    local elf_path
+    elf_path=$(artifact_path "$example")
+    if [ -z "$elf_path" ] || [ ! -f "$elf_path" ]; then
+        fail "$example: cargo did not say where it put the ELF (see $build_log)" >&2
+        TOTAL_FAILED=$((TOTAL_FAILED + 1))
+        # Recorded as a failed build is: the phase's count and its JSON say so too.
+        JSON_RTT_TESTS=$(echo "$JSON_RTT_TESTS" | python3 -c "
+import json,sys
+tests=json.load(sys.stdin)
+tests.append({'name':'$example','status':'BUILD_FAILED'})
+print(json.dumps(tests))" 2>/dev/null || echo "$JSON_RTT_TESTS")
+        PHASE_RESULTS+=("FAIL:$example")
+        return 1
+    fi
 
     # Build
     if ! cargo build --release --example "$example" --target "$TARGET" > "$build_log" 2>&1; then
@@ -529,7 +557,20 @@ run_usb_test() {
     local py_args=$3
     local log_file="${LOG_DIR}/phase3_${example}.log"
     local build_log="${LOG_DIR}/phase3_${example}_build.log"
-    local elf_path="target/${TARGET}/release/examples/${example}"
+    local elf_path
+    elf_path=$(artifact_path "$example")
+    if [ -z "$elf_path" ] || [ ! -f "$elf_path" ]; then
+        fail "$example: cargo did not say where it put the ELF (see $build_log)" >&2
+        TOTAL_FAILED=$((TOTAL_FAILED + 1))
+        # Recorded as a failed build is: the phase's count and its JSON say so too.
+        JSON_USB_TESTS=$(echo "$JSON_USB_TESTS" | python3 -c "
+import json,sys
+tests=json.load(sys.stdin)
+tests.append({'name':'$example','status':'BUILD_FAILED'})
+print(json.dumps(tests))" 2>/dev/null || echo "$JSON_USB_TESTS")
+        PHASE_RESULTS+=("FAIL:$example")
+        return 1
+    fi
     local bin_path
     bin_path=$(mktemp /tmp/hil_usb_XXXXXX.bin)
 
@@ -620,7 +661,10 @@ run_phase_usb() {
     log "Phase 3: USB CDC Tests"
 
     # 3a: USB CDC echo test
-    run_usb_test "async_cdc_minimal" "tests/usb_cdc_test.py" "--timeout 30" || true
+    # async_cdc_minimal is an echo: it answers `ECHO:` + the bytes and prints nothing by
+    # itself, so it takes the echo check (usb_cdc_test.py waits for TEST lines a test
+    # firmware prints — a pairing that could not pass; found on the board 2026-12-21).
+    run_usb_test "async_cdc_minimal" "tests/usb_cdc_echo.py" "--timeout 30" || true
 
     # 3b: USB CDC stress test
     run_usb_test "test_usb_cdc_stress" "tests/usb_cdc_stress.py" "--count 600" || true
