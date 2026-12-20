@@ -266,6 +266,15 @@ print(json.dumps(tests))" 2>/dev/null || echo "$JSON_HIL_TESTS")
         done < "$log_file"
     fi
 
+    # cargo's own count is the truth: the embedded-test harness does not
+    # print one `test ... ok` line per test, so the lines undercount (26
+    # passed on 2026-12-20 read as 1).
+    local cargo_passed
+    cargo_passed=$(grep -oP 'test result: ok\. \K[0-9]+' "$log_file" 2>/dev/null | head -1 || true)
+    if [ -n "$cargo_passed" ] && [ "$cargo_passed" -gt "$phase_passed" ]; then
+        phase_passed=$cargo_passed
+    fi
+
     JSON_HIL_PASSED=$phase_passed
     JSON_HIL_FAILED=$phase_failed
 
@@ -345,6 +354,18 @@ print(json.dumps(tests))" 2>/dev/null || echo "$JSON_RTT_TESTS")
             wait "$pid" 2>/dev/null
             break
         fi
+        # The extensive suite's visual phase draws a pattern and then waits,
+        # silently, for a person to confirm what the panel shows. Headless,
+        # the automated phases are what can be judged: once the first draw
+        # is logged, stop rather than spend the budget waiting for a hand.
+        if [ "$example" = "extensive_hw_test" ] && [ "$INTERACTIVE" != true ] \
+            && grep -q "=== Phase 3: Visual display tests ===" "$log_file" 2>/dev/null \
+            && grep -q "TEST Display .*: PASS\|TEST Display .*: FAIL" "$log_file" 2>/dev/null; then
+            sleep 3
+            kill "$pid" 2>/dev/null
+            wait "$pid" 2>/dev/null
+            break
+        fi
     done
     kill "$pid" 2>/dev/null
     wait "$pid" 2>/dev/null || true
@@ -403,6 +424,16 @@ print(json.dumps(tests))" 2>/dev/null || echo "$JSON_RTT_TESTS")
                 fail "board_blinky: no heartbeat — the example did not run:" >&2
                 grep -m3 "Error\|error\|Failed" "$log_file" >&2 || true
             fi
+        elif [ "$example" = "extensive_hw_test" ] && [ "$INTERACTIVE" != true ] \
+            && grep -q "=== Phase 3: Visual display tests ===" "$log_file" 2>/dev/null; then
+            # Judged on its automated phases: what ran, passed or failed;
+            # the visual confirmations are named as the person's.
+            passed=$(grep -c "TEST .*: PASS" "$log_file" 2>/dev/null || true)
+            local failed_seen
+            failed_seen=$(grep -c "TEST .*: FAIL" "$log_file" 2>/dev/null || true)
+            total=$((passed + failed_seen))
+            failed=$failed_seen
+            warn "extensive_hw_test: ${passed} automated tests, ${failed_seen} failed; its visual phase needs a person (--interactive)" >&2
         elif [ "$said" -gt 0 ]; then
             failed=$((failed + 1))
             fail "$example: no SUMMARY line after ${timeout}s — it ran (${said} lines) and did not finish" >&2
