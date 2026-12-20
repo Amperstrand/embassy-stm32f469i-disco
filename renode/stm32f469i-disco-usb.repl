@@ -1,0 +1,37 @@
+// The STM32F469I-DISCO for Renode, with the USB OTG FS controller.
+//
+// The same base as stm32f469i-disco.repl (Renode's generic STM32F4 plus
+// the upper 64 KiB of the chip's 320 KiB SRAM run, RM0386 section 2.3.1),
+// with the one block the base leaves out: the USB OTG FS controller.
+// The block and its facts come from Amperstrand/ccid-firmware-rs
+// tests/hardware/renode/stm32f469-ccid.repl.tmpl (2026-12-20), which
+// took the model from opendm40's emu/dm40.repl shape.
+//
+// Before a lane loads this file it must include the DWC2 model sources,
+// compiled by Renode in-process, or USB.DWC2_OTG is not a known type:
+// the five opendm40 emu/peripherals/DWC2_OTG*.cs files (MIT, pinned
+// commit 97a5c6c5), merged into one compile unit because partial
+// classes cannot span units — the merge is what
+// ccid-firmware-rs/tests/hardware/renode/run_f469_usbip.py does, and its
+// header carries the pinned commit. The stock Renode model
+// (USB.DesignWare_USB_OTG) is NOT used: its INEPTFSAV (DTXFSTS)
+// reporting wedges the synopsys-usb-otg driver's EP0.
+//
+// The model hard-wires the core id (CID, offset 0x3C) to 0x2300 where
+// the chip's OTG_FS answers 0x1200; a firmware that arms on the real
+// id needs the after-read hook the ccid rig installs:
+//   sysbus.usb1 AddAfterReadDoubleWordHook 0x3C "value = 0x1200"
+//
+// The model sources need Renode 1.17.1 or newer: under 1.16.1 the
+// in-process compiler cannot resolve IUSBConnection, IUSBPipeRead and
+// the other types the model was written against (checked 2026-12-20;
+// ccid's runner sets RENODE_VERSION_MIN = 1.17.1 for the same reason).
+// The base file next to this one loads under 1.16.1 and 1.17.1.
+
+using "platforms/cpus/stm32f4.repl"
+
+sram_upper: Memory.MappedMemory @ sysbus 0x20040000
+    size: 0x00010000
+
+usb1: USB.DWC2_OTG @ sysbus 0x50000000
+    IRQ -> nvic@67

@@ -1,0 +1,21 @@
+// The STM32F469I-DISCO for Renode, as far as Renode models it.
+//
+// Renode's generic STM32F4 has the flash, 256 KiB of SRAM, the UARTs, the
+// GPIO ports, the clock controller, the random generator, the timers and
+// the I2C ports. The F469 has 320 KiB of SRAM in one run of addresses
+// (RM0386, section 2.3.1: SRAM1 and SRAM2 at 0x20000000, SRAM3 at
+// 0x20030000), so the upper 64 KiB are added next to the 256 KiB. What is
+// not modelled, and so cannot run here: the DSI/LTDC display, the FMC
+// SDRAM controller behind it, the touch controller, and anything USB —
+// the USB block is in stm32f469i-disco-usb.repl, next to this file.
+//
+// This file is the board's platform base, kept here once: the firmware
+// projects on this board (signer, ccid-firmware-rs) point their Renode
+// lanes at it rather than each keeping a copy. First landed here from
+// the signer's tests/hardware/renode/stm32f469i-disco.repl (2026-12-20);
+// the lanes that load it are the signer's scripts/renode-*.sh.
+
+using "platforms/cpus/stm32f4.repl"
+
+sram_upper: Memory.MappedMemory @ sysbus 0x20040000
+    size: 0x00010000
