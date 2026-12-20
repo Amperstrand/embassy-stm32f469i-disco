@@ -647,7 +647,10 @@ run_phase_usb() {
     log "Phase 3: USB CDC Tests"
 
     # 3a: USB CDC echo test
-    run_usb_test "async_cdc_minimal" "tests/usb_cdc_test.py" "--timeout 30" || true
+    # async_cdc_minimal is an echo: it answers `ECHO:` + the bytes and prints nothing by
+    # itself, so it takes the echo check (usb_cdc_test.py waits for TEST lines a test
+    # firmware prints — a pairing that could not pass; found on the board 2026-12-21).
+    run_usb_test "async_cdc_minimal" "tests/usb_cdc_echo.py" "--timeout 30" || true
 
     # 3b: USB CDC stress test
     run_usb_test "test_usb_cdc_stress" "tests/usb_cdc_stress.py" "--count 600" || true
