@@ -29,10 +29,10 @@ USB CDC tests can run at 168 MHz with PLLSAI for display coexistence, or standal
 
 `run_hil.sh` is a unified hardware-in-the-loop test runner that executes all three test phases in sequence:
 
-**On the shared bench, always go through the bench wrapper** (`tools/hil/bench.py` — BenchLock FIRST, then the `bsp-f469-hil` labgrid place, 2 MiB image backup/restore around every session; the F469 is flashed by micronuts/gm65/microfips too):
+**On the shared bench, always go through the bench wrapper** (`tools/hil/bench.py` — one board, one place: BenchLock FIRST, then the board's place `f469-specter-film` on the canonical coordinator `192.168.13.208:20408` with an identity comment; no backup by default, since a labgrid development board carries nothing of value and the last image stays — `--backup` for the old read-back-and-restore behaviour). The BSP creates no place of its own: the former `bsp-f469-hil` was a per-project place on the retired coordinator `192.168.13.221`, bound to a microfips exporter token the canonical coordinator does not have (found 2026-12-20). Taps and screens are proven here, once, for every project on this BSP's primitives:
 
 ```bash
-make hil-place        # (re)create the labgrid place after coordinator restarts
+make hil-place        # the board's place exists on the canonical coordinator (read-only)
 make test-hil         # bench-wrapped full battery
 make test-hil-quick   # phases 1-2 (skips the USB serial phase)
 ```
@@ -215,6 +215,32 @@ The `main` branch is recommended for new projects. The `feat/hil-tests` branch a
 ## Hardware Test Evidence
 
 All testing performed on STM32F469I-Discovery board (B08 revision, NT35510 panel).
+
+### Test Date: 2026-12-20
+
+The BSP's own battery run bench-wrapped, headless, through
+`make test-hil-quick` (phases 1-2) on the F469 on ai-legion-small — the
+board whose place on the canonical coordinator is `f469-specter-film`,
+acquired with an identity comment; nobody at the panel. Report
+`hil-results/report_20261220_153507.txt` at commit `2707321`.
+
+| Suite | Result | Tests | Notes |
+|-------------|--------|-------|-------|
+| **Phase 1: embedded-test (`on_target`, probe-rs)** | PASS | 26/26 | cargo: `test result: ok. 26 passed; 0 failed` in 9.65 s |
+| **hw_diag** (RTT) | PASS | 38/38 | `SUMMARY: 38/38 passed`, `ALL TESTS PASSED` — LEDs, GPIO, timers, RNG, ADC, UART, DMA, SDRAM, display, touch |
+| **extensive_hw_test** (RTT) | PASS (automated) | 22/22 | Its visual phase draws a pattern and waits for a person to confirm the panel; headless, the run stops there (`--interactive` to run it with a person) |
+| **board_blinky** (RTT) | PASS | 13 heartbeats | `blink 0..12`: the example never summarises, it owes its heartbeat |
+| **test_visual_interactive** | SKIP | — | Interactive display+touch; needs a person at the panel (`--interactive`) |
+
+Not run: Phase 3 (USB CDC; the wrapper was asked to skip it), anything a
+person must confirm with their eyes, and the BSP's evidence below from
+2026-03 remains the last record of the interactive suites.
+
+What the run found in the harness itself, fixed in the same change: with
+two debug probes on the host, probe-rs could not choose one and the
+battery reported `[PASS] (0/0)` and `ALL TESTS PASSED` with nothing run;
+the wrapper now resolves the probe from the board's place, and a suite
+passes only if it ran.
 
 ### Test Date: 2026-03-26
 

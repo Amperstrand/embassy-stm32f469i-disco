@@ -1,27 +1,29 @@
 #!/usr/bin/env bash
-# Idempotently create the BSP F469 HIL place with its resource match.
-# The token comes from the microfips bench exporter — the same stlink the
-# micronuts-qr-rig and gm65-qr-loopback places bind: acquiring this place
-# EXCLUDES those sessions (and vice versa), which is the cross-project
-# exclusivity contract. Direct I/O stays the working path (BenchLock first,
-# then the place — never reversed; playbook pattern 12).
+# Check that the board's place exists on the canonical coordinator, and
+# show it. Read-only: the BSP creates no place of its own.
+#
+# One board, one place (2026-12-20): the F469 on ai-legion-small is
+# `f469-specter-film` on the canonical coordinator, where its ST-Link's
+# console port is the resource — so acquiring the place holds the whole
+# board, the debug port this BSP flashes through included. Every project
+# that touches a board acquires the board's place. The BSP's former place
+# of its own (`bsp-f469-hil`, on the retired coordinator 192.168.13.221,
+# bound to a microfips exporter token) is retired with this rule.
+#
+# A place that is missing is the bench's to create, from its single source
+# of truth (Amperstrand/conwrt-bench labgrid/seed.yaml, converged with its
+# tools/labgrid-sync.py) — see hackathon-tooling checklists/bench-enrollment.md.
 set -euo pipefail
 
-COORDINATOR="${LABGRID_COORDINATOR:-192.168.13.221:20408}"
-EXPORTER_NAME="${LABGRID_EXPORTER_NAME:-ai-legion-small-microfips}"
-PLACE="bsp-f469-hil"
+COORDINATOR="${LABGRID_COORDINATOR:-192.168.13.208:20408}"
+PLACE="${LABGRID_PLACE:-f469-specter-film}"
 LG="${LABGRID_CLIENT:-labgrid-client}"
 
-lg() { "$LG" -x "$COORDINATOR" -p "$PLACE" "$@"; }
-
-if lg show >/dev/null 2>&1; then
-    echo "place $PLACE exists"
+if "$LG" -x "$COORDINATOR" -p "$PLACE" show >/dev/null 2>&1; then
+  echo "the board's place $PLACE exists on $COORDINATOR:"
+  "$LG" -x "$COORDINATOR" -p "$PLACE" show | sed -n '1,8p'
 else
-    lg create
-    echo "place $PLACE created"
+  echo "place $PLACE is not on $COORDINATOR" >&2
+  echo "the bench creates it from conwrt-bench labgrid/seed.yaml; the BSP does not" >&2
+  exit 1
 fi
-
-lg add-match "${EXPORTER_NAME}/stm32-stlink/BenchSerialToken"
-lg set-comment "BSP HIL (run_hil.sh phases) on the shared F469 — image backup/restore around every session (embassy-stm32f469i-disco tools/hil)"
-lg set-tags "firmware=-" "test=bsp-hil" "owner=embassy-stm32f469i-disco" "ts=$(date +%Y%m%dT%H%M%S)"
-lg show | sed -n '1,8p'

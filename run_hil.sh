@@ -40,6 +40,7 @@ RUN_HIL=true
 RUN_RTT=true
 RUN_USB=true
 JSON_OUTPUT=false
+INTERACTIVE=false
 USB_PORT=""
 FIND_PORT=false
 TOTAL_PASSED=0
@@ -77,6 +78,7 @@ Phases:
 Options:
   --phase PHASE   Run only one phase (hil|rtt|usb)
   --skip PHASE    Skip a phase
+  --interactive   Run the suites that need a person at the panel
   --json          Output JSON results to stdout (logs to stderr)
   --find          Auto-detect USB serial port by VID:PID
   --port PORT     USB serial port (default: /dev/ttyACM0)
@@ -187,6 +189,18 @@ check_prereqs() {
             fail "No debug probe detected. Connect ST-LINK and retry." >&2
             exit 2
         fi
+        # With more than one probe on the host, probe-rs asks which one and
+        # reads the answer from stdin: in a script the answer is empty, and
+        # every run then fails on "Failed to parse probe index" — which, on
+        # 2026-12-20, this harness reported as PASS (0/0). Fail here instead.
+        local probes
+        probes=$(probe-rs list 2>/dev/null | grep -c '^\[' || true)
+        if [ "$probes" -gt 1 ] && [ -z "${PROBE_RS_PROBE:-}" ]; then
+            fail "$probes debug probes on this host and PROBE_RS_PROBE is not set: probe-rs" >&2
+            fail "would ask which one and read an empty answer. Set PROBE_RS_PROBE=VID:PID:SERIAL" >&2
+            fail "(the bench wrapper, tools/hil/bench.py, resolves it from the board's place)." >&2
+            exit 2
+        fi
     fi
 }
 
@@ -252,13 +266,31 @@ print(json.dumps(tests))" 2>/dev/null || echo "$JSON_HIL_TESTS")
         done < "$log_file"
     fi
 
+    # cargo's own count is the truth: the embedded-test harness does not
+    # print one `test ... ok` line per test, so the lines undercount (26
+    # passed on 2026-12-20 read as 1).
+    local cargo_passed
+    cargo_passed=$(grep -oP 'test result: ok\. \K[0-9]+' "$log_file" 2>/dev/null | head -1 || true)
+    if [ -n "$cargo_passed" ] && [ "$cargo_passed" -gt "$phase_passed" ]; then
+        phase_passed=$cargo_passed
+    fi
+
     JSON_HIL_PASSED=$phase_passed
     JSON_HIL_FAILED=$phase_failed
 
     TOTAL_PASSED=$((TOTAL_PASSED + phase_passed))
     TOTAL_FAILED=$((TOTAL_FAILED + phase_failed))
 
-    if [ $phase_failed -eq 0 ]; then
+    # A phase passes only if its tests ran. No test seen is the run
+    # failing, not a pass with nothing to fail: on 2026-12-20 a runner that
+    # could not choose between two probes was reported as "Phase 1: 0
+    # passed" and the whole battery as ALL TESTS PASSED.
+    if [ "$phase_passed" -eq 0 ]; then
+        fail "Phase 1: no test ran — the runner did not get as far as a test:" >&2
+        grep -m3 "process didn't exit successfully\|^Error\|error:" "$log_file" >&2 || true
+        TOTAL_FAILED=$((TOTAL_FAILED + 1))
+        PHASE_RESULTS+=("FAIL:hil")
+    elif [ $phase_failed -eq 0 ]; then
         ok "Phase 1: ${phase_passed} passed" >&2
         PHASE_RESULTS+=("PASS:hil")
     else
@@ -271,7 +303,10 @@ print(json.dumps(tests))" 2>/dev/null || echo "$JSON_HIL_TESTS")
 # ── Phase 2: RTT Example Tests ───────────────────────────────────
 
 declare -A RTT_TIMEOUTS
-RTT_TIMEOUTS[extensive_hw_test]=180
+# 300 s: on 2026-12-20 the suite was cut off at 180 s in its visual phase,
+# every test so far passing — a budget that beheads a passing suite is a
+# false FAIL.
+RTT_TIMEOUTS[extensive_hw_test]=300
 RTT_TIMEOUTS[hw_diag]=180
 RTT_TIMEOUTS[board_blinky]=30
 RTT_TIMEOUTS[test_visual_interactive]=600
@@ -319,6 +354,18 @@ print(json.dumps(tests))" 2>/dev/null || echo "$JSON_RTT_TESTS")
             wait "$pid" 2>/dev/null
             break
         fi
+        # The extensive suite's visual phase draws a pattern and then waits,
+        # silently, for a person to confirm what the panel shows. Headless,
+        # the automated phases are what can be judged: once the first draw
+        # is logged, stop rather than spend the budget waiting for a hand.
+        if [ "$example" = "extensive_hw_test" ] && [ "$INTERACTIVE" != true ] \
+            && grep -q "=== Phase 3: Visual display tests ===" "$log_file" 2>/dev/null \
+            && grep -q "TEST Display .*: PASS\|TEST Display .*: FAIL" "$log_file" 2>/dev/null; then
+            sleep 3
+            kill "$pid" 2>/dev/null
+            wait "$pid" 2>/dev/null
+            break
+        fi
     done
     kill "$pid" 2>/dev/null
     wait "$pid" 2>/dev/null || true
@@ -357,6 +404,44 @@ print(json.dumps(tests))" 2>/dev/null || echo "$JSON_RTT_TESTS")
         passed=$(echo "$summary_match" | cut -d'/' -f1)
         total=$(echo "$summary_match" | cut -d'/' -f2)
         failed=$((total - passed))
+    else
+        # No summary line. What that means depends on what the suite owes:
+        # a smoke example owes its heartbeat, a test suite owes its summary
+        # (2026-12-20: a probe-rs that could not choose between two probes
+        # was reported as PASS (0/0) for every suite).
+        local said
+        said=$(grep -c "TEST \|\[INFO" "$log_file" 2>/dev/null || true)
+        if [ "$example" = "board_blinky" ]; then
+            # The blink example never summarises: it owes its heartbeat.
+            local blinks
+            blinks=$(grep -c "blink " "$log_file" 2>/dev/null || true)
+            passed=$blinks
+            total=2
+            if [ "$blinks" -ge 2 ]; then
+                failed=0
+            else
+                failed=$((failed + 1))
+                fail "board_blinky: no heartbeat — the example did not run:" >&2
+                grep -m3 "Error\|error\|Failed" "$log_file" >&2 || true
+            fi
+        elif [ "$example" = "extensive_hw_test" ] && [ "$INTERACTIVE" != true ] \
+            && grep -q "=== Phase 3: Visual display tests ===" "$log_file" 2>/dev/null; then
+            # Judged on its automated phases: what ran, passed or failed;
+            # the visual confirmations are named as the person's.
+            passed=$(grep -c "TEST .*: PASS" "$log_file" 2>/dev/null || true)
+            local failed_seen
+            failed_seen=$(grep -c "TEST .*: FAIL" "$log_file" 2>/dev/null || true)
+            total=$((passed + failed_seen))
+            failed=$failed_seen
+            warn "extensive_hw_test: ${passed} automated tests, ${failed_seen} failed; its visual phase needs a person (--interactive)" >&2
+        elif [ "$said" -gt 0 ]; then
+            failed=$((failed + 1))
+            fail "$example: no SUMMARY line after ${timeout}s — it ran (${said} lines) and did not finish" >&2
+        else
+            failed=$((failed + 1))
+            fail "$example: no SUMMARY line and nothing said — the suite did not run:" >&2
+            grep -m3 "Error\|error\|Failed" "$log_file" >&2 || true
+        fi
     fi
 
     if grep -q "ALL TESTS PASSED" "$log_file" 2>/dev/null; then
@@ -393,6 +478,19 @@ run_phase_rtt() {
     local phase_failed=0
 
     for test in "${RTT_TESTS[@]}"; do
+        # A suite that needs a person at the panel is not run, and not
+        # passed, when nobody is there: it is skipped, by name.
+        if [ "$test" = "test_visual_interactive" ] && [ "$INTERACTIVE" != true ]; then
+            echo -e "  ${YELLOW}[SKIP]${NC} test_visual_interactive (interactive: a person at the panel; --interactive to run it)" >&2
+            TOTAL_SKIPPED=$((TOTAL_SKIPPED + 1))
+            JSON_RTT_TESTS=$(echo "$JSON_RTT_TESTS" | python3 -c "
+import json,sys
+tests=json.load(sys.stdin)
+tests.append({'name':'test_visual_interactive','status':'SKIPPED','why':'interactive'})
+print(json.dumps(tests))" 2>/dev/null || echo "$JSON_RTT_TESTS")
+            PHASE_RESULTS+=("SKIP:test_visual_interactive")
+            continue
+        fi
         run_rtt_test "$test" || true
         sleep 3  # Release USB interface
     done
@@ -405,7 +503,7 @@ run_phase_rtt() {
             extensive_hw_test|hw_diag|board_blinky|test_visual_interactive)
                 if [ "$status" = "PASS" ]; then
                     phase_passed=$((phase_passed + 1))
-                else
+                elif [ "$status" = "FAIL" ]; then
                     phase_failed=$((phase_failed + 1))
                 fi
                 ;;
@@ -653,6 +751,7 @@ while [ $# -gt 0 ]; do
             esac
             shift 2
             ;;
+        --interactive) INTERACTIVE=true; shift ;;
         --skip)
             case "${2:-}" in
                 hil) RUN_HIL=false ;;
