@@ -22,6 +22,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as CI runs it (six feature combos, examples, tests linked, clippy, fmt,
   doc); **not run on a board** — the next window owes it.
 
+### Fixed
+
+- `run_hil.sh` reads each example's ELF path from cargo's own message
+  (`artifact_path`). It guessed `target/<target>/release/examples/…`, and a
+  target-dir set anywhere else — `~/.cargo/config.toml` on the bench host
+  sets one, as does `CARGO_TARGET_DIR` — failed the RTT and USB phases on
+  every suite with "No such file" while cargo had built it elsewhere.
+  Phase 1 was not affected: cargo's own runner knows its artifacts.
+- Phase 3's `async_cdc_minimal` suite takes an echo check
+  (`tests/usb_cdc_echo.py`). It ran `tests/usb_cdc_test.py`, which waits for
+  the `TEST` lines a test firmware prints; the example is an echo and prints
+  nothing by itself, so the suite could not pass. The echo check sends
+  packets of differing sizes and expects `ECHO:` plus the bytes back.
+- On the board (2026-12-21, headless, bench-wrapped): with a
+  `CARGO_TARGET_DIR` set away from the tree, the full battery — phase 1
+  26/26, phase 2 `extensive_hw_test` 22/22, `hw_diag` 38/38,
+  `board_blinky` 13 heartbeats, the interactive suite skipped by name,
+  phase 3 the echo check 20/20 and the stress suite 600 packets — on the
+  lock #43 refreshed. The run before the fix, same hold, failed phases 2
+  and 3 on the guess.
+
 ### Documentation
 
 - `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
