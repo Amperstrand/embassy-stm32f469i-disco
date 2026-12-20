@@ -313,12 +313,33 @@ RTT_TIMEOUTS[test_visual_interactive]=600
 
 RTT_TESTS=(extensive_hw_test hw_diag board_blinky test_visual_interactive)
 
+# The file cargo built for an example of this crate, read from cargo's own message: a
+# target-dir set in any config, or in the environment (CARGO_TARGET_DIR), hides it from a
+# guess under ./target — on the bench host a target-dir is set in ~/.cargo/config.toml.
+# Empty if cargo did not say.
+artifact_path() {
+    cargo build --release --example "$1" --target "$TARGET" --message-format=json-render-diagnostics 2>/dev/null |
+        python3 -c '
+import json, sys
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("reason") == "compiler-artifact" and m.get("target", {}).get("name") == sys.argv[1] and m.get("executable"):
+        print(m["executable"])
+        break' "$1"
+}
+
 run_rtt_test() {
     local example=$1
     local timeout=${RTT_TIMEOUTS[$example]:-60}
     local log_file="${LOG_DIR}/phase2_${example}.log"
     local build_log="${LOG_DIR}/phase2_${example}_build.log"
-    local elf_path="target/${TARGET}/release/examples/${example}"
+    local elf_path
+    elf_path=$(artifact_path "$example")
+    if [ -z "$elf_path" ] || [ ! -f "$elf_path" ]; then
+        fail "$example: cargo did not say where it put the ELF (see $build_log)" >&2
+        TOTAL_FAILED=$((TOTAL_FAILED + 1))
+        return 1
+    fi
 
     # Build
     if ! cargo build --release --example "$example" --target "$TARGET" > "$build_log" 2>&1; then
@@ -529,7 +550,13 @@ run_usb_test() {
     local py_args=$3
     local log_file="${LOG_DIR}/phase3_${example}.log"
     local build_log="${LOG_DIR}/phase3_${example}_build.log"
-    local elf_path="target/${TARGET}/release/examples/${example}"
+    local elf_path
+    elf_path=$(artifact_path "$example")
+    if [ -z "$elf_path" ] || [ ! -f "$elf_path" ]; then
+        fail "$example: cargo did not say where it put the ELF (see $build_log)" >&2
+        TOTAL_FAILED=$((TOTAL_FAILED + 1))
+        return 1
+    fi
     local bin_path
     bin_path=$(mktemp /tmp/hil_usb_XXXXXX.bin)
 
