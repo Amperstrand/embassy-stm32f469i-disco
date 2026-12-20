@@ -94,10 +94,21 @@ def require_board(key: str, op: str) -> None:
         )
 
 
+# The identity every call is signed with (set in main): the bench's convention
+# (conwrt-bench docs/labgrid-coordination.md, "Identify and release your holds")
+# is LG_USERNAME='<project>#<issue>~est=<duration>~<purpose>', so that `who`
+# shows who holds a place, why, and for how long. An unsigned hold (bare
+# user@host) answers none of the three.
+IDENTITY = os.environ.get("LG_USERNAME", "")
+
+
 def lg(args: list[str], timeout_s: int = 15) -> subprocess.CompletedProcess:
+    env = dict(os.environ)
+    if IDENTITY:
+        env["LG_USERNAME"] = IDENTITY
     return subprocess.run(
         ["labgrid-client", "-x", COORDINATOR, "-p", PLACE, *args],
-        capture_output=True, text=True, timeout=timeout_s,
+        capture_output=True, text=True, timeout=timeout_s, env=env,
     )
 
 
@@ -220,6 +231,8 @@ def main() -> int:
     require_board(STM32_REGISTRY_KEY, "flash")
     purpose = " ".join(["run_hil", *hil_args]) or "run_hil (all phases)"
     identity = f"embassy-stm32f469i-disco#{ISSUE or 'hil'}~est=45m~{purpose}"
+    global IDENTITY
+    IDENTITY = identity
 
     with bench_lock():
         hygiene = ensure_run_headroom()
@@ -231,6 +244,8 @@ def main() -> int:
         if acquired.returncode != 0:
             raise BenchError(f"could not acquire {PLACE} on {COORDINATOR}: "
                              f"{acquired.stderr.strip()[-300:]}")
+        # The hold is signed (LG_USERNAME above, what `who` shows); the comment
+        # is what stays on the place after the release.
         lg(["set-comment", f"{identity} (window per the owner's rule for labgrid "
                            "development boards: no backup, the last image stays)"])
 
