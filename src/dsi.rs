@@ -231,12 +231,19 @@ pub(crate) fn configure_dsi_host(
     Ok(())
 }
 
-pub(crate) struct DsiHostAdapter<'a, 'd> {
+/// The board's DSI host as a panel driver sees it: `DsiHostCtrlIo`, as
+/// `embedded_display_controller` names it, over this chip's `DsiHost`.
+///
+/// With [`DisplayCtrl::dsi`](crate::DisplayCtrl::dsi) this is how a program drives
+/// the panel through a driver crate's own calls, beside what this package sets up:
+/// the `nt35510` crate's STM32F469I-DISCO sample does exactly that.
+pub struct DsiHostAdapter<'a, 'd> {
     dsi: &'a mut dsihost::DsiHost<'d, peripherals::DSIHOST>,
 }
 
 impl<'a, 'd> DsiHostAdapter<'a, 'd> {
-    pub(crate) fn new(dsi: &'a mut dsihost::DsiHost<'d, peripherals::DSIHOST>) -> Self {
+    /// Wraps the DSI host that `DisplayCtrl::dsi` hands out.
+    pub fn new(dsi: &'a mut dsihost::DsiHost<'d, peripherals::DSIHOST>) -> Self {
         Self { dsi }
     }
 
@@ -257,6 +264,26 @@ impl<'a, 'd> DsiHostAdapter<'a, 'd> {
             w.set_wclsb(wclsb);
             w.set_wcmsb(wcmsb);
         });
+    }
+
+    /// Puts the panel back in step with the video stream, for after a read.
+    ///
+    /// A DCS read is a bus turn-around, and in video mode the turn happens in the middle
+    /// of a stream. Now and then the panel comes out of it reading the stream a byte or
+    /// two off: every line after that is displaced and its colours rotated, and a software
+    /// reset of the panel does not undo it. Stopping and starting the host does: the panel
+    /// takes the stream again from its first packet. Seen with a camera on the panel on
+    /// 2026-12-21 — three of four bursts of five reads did it, a single read did not
+    /// three times out of three, and no picture that came up true moved while nothing
+    /// read. ST's board file never reads in video mode at all: it reads the panel's ID
+    /// before the stream starts and hardware-resets the panel after. This package reads
+    /// in video mode (its panel detection), and so may a program, so every read ends
+    /// here. The panel blanks for a frame or two.
+    fn resync_after_read(&mut self) {
+        self.dsi.disable();
+        // Longer than a frame at 60 Hz, so the panel sees the stream stop before it starts.
+        block_for(Duration::from_millis(20));
+        self.dsi.enable();
     }
 
     fn raw_dcs_short_read(&mut self, arg: u8, buf: &mut [u8]) -> Result<(), dsihost::Error> {
@@ -335,6 +362,9 @@ impl DsiHostCtrlIo for DsiHostAdapter<'_, '_> {
                 if let Err(e) = &result {
                     defmt::warn!("DsiHostAdapter::read err={:#?}", defmt::Debug2Format(&e));
                 }
+                // Whether or not it answered: the read was a bus turn-around in the
+                // middle of the video stream, and that leaves the panel misaligned.
+                self.resync_after_read();
                 result
             }
             DsiReadCommand::GenericShortP0
