@@ -109,6 +109,7 @@ Board API examples are the recommended starting points. Build all with `cargo bu
 | `board_display` | Draw text on display using Board API |
 | `board_touch` | Poll touch coordinates using Board API |
 | `extensive_hw_test` | Full interactive hardware test (39 tests, two-phase) |
+| `test_visual_interactive` | Patterns judged YES/NO by a person at the panel, then taps measured against rings |
 | `display_hybrid` | Display with embedded-graphics |
 | `display_touch` | Display + touch crosshair |
 | `display_touch_rgb565` | Display + touch in RGB565 pixel format |
@@ -116,6 +117,8 @@ Board API examples are the recommended starting points. Build all with `cargo bu
 | `test_display_interactive` | Interactive display diagnostics |
 | `async_cdc_minimal` | USB CDC echo (st-flash, not probe-rs) |
 | `test_usb_cdc_stress` | USB CDC stress test |
+
+The screens the interactive suites show are drawn by [`hil-screens`](hil-screens/), a workspace member: once, in text that reads at arm's length, and checked on the host first (`cargo test -p hil-screens --features std`). To see them without a board: `cargo run -p hil-screens --features std --example render`.
 
 Bring-up examples (raw register access, `unsafe` code) require `--features bringup`:
 

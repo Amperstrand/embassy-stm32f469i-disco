@@ -231,12 +231,19 @@ pub(crate) fn configure_dsi_host(
     Ok(())
 }
 
-pub(crate) struct DsiHostAdapter<'a, 'd> {
+/// The board's DSI host as a panel driver sees it: `DsiHostCtrlIo`, as
+/// `embedded_display_controller` names it, over this chip's `DsiHost`.
+///
+/// With [`DisplayCtrl::dsi`](crate::DisplayCtrl::dsi) this is how a program drives
+/// the panel through a driver crate's own calls, beside what this package sets up:
+/// the `nt35510` crate's STM32F469I-DISCO sample does exactly that.
+pub struct DsiHostAdapter<'a, 'd> {
     dsi: &'a mut dsihost::DsiHost<'d, peripherals::DSIHOST>,
 }
 
 impl<'a, 'd> DsiHostAdapter<'a, 'd> {
-    pub(crate) fn new(dsi: &'a mut dsihost::DsiHost<'d, peripherals::DSIHOST>) -> Self {
+    /// Wraps the DSI host that `DisplayCtrl::dsi` hands out.
+    pub fn new(dsi: &'a mut dsihost::DsiHost<'d, peripherals::DSIHOST>) -> Self {
         Self { dsi }
     }
 

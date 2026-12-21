@@ -15,6 +15,11 @@ categories = ["embedded", "no-std", "hardware-support"]
 [lib]
 test = false
 
+# The screens of the hardware tests, drawn by the examples and checked on the
+# host: `cargo test -p hil-screens --features std`.
+[workspace]
+members = ["hil-screens"]
+
 [features]
 default = ["display", "touch"]
 display = ["dep:stm32-fmc", "dep:nt35510", "dep:embedded-display-controller", "dep:embedded-graphics", "dep:otm8009a", "dep:embedded-hal-02"]
@@ -40,6 +45,7 @@ embedded-graphics = { version = "0.8", optional = true }
 stm32-metapac = { version = "21", default-features = false, features = ["stm32f469ni"] }
 
 [dev-dependencies]
+hil-screens = { path = "hil-screens" }
 embedded-test-linker-script = "0.1.0"
 embedded-test = { version = "0.7.1", features = ["embassy-010"] }
 embassy-executor = { version = "0.10.0", features = ["platform-cortex-m", "executor-thread", "embassy-time-driver"] }

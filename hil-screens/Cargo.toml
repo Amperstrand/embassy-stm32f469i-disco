@@ -1,0 +1,20 @@
+[package]
+name = "hil-screens"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "The screens of the STM32F469I-DISCO hardware tests, drawn once and checked on the host"
+
+[dependencies]
+embedded-graphics = "0.8"
+# The X11 bitmap families through U8g2's font data, as the embedded-graphics
+# README lists for text larger than its own FONT_10X20: `helvB` (Adobe/DEC
+# permission notice, U8g2 LICENSE "X11 Fonts COUR, HELV, ...") and the fixed
+# `7x13` ("Public domain font. Share and enjoy.", U8g2 wiki fntgrpx11).
+u8g2-fonts = "0.9"
+
+[features]
+default = []
+# A panel-sized drawing target for the host: the tests and `examples/render.rs`.
+std = []

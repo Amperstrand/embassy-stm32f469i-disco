@@ -70,6 +70,35 @@ jobs:
       - name: Run clippy (bringup examples)
         run: cargo clippy --target thumbv7em-none-eabihf --all-features --lib --examples --features bringup -- -D warnings
 
+  hil-screens:
+    # The screens the interactive suites show, checked where a layout question
+    # is settled: on the host. A pixel outside the panel fails a test here,
+    # instead of being cut off on the board.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Test the screens on the host
+        run: cargo test -p hil-screens --features std
+
+      - name: Clippy
+        run: cargo clippy -p hil-screens --all-targets --features std -- -D warnings
+
   fmt:
     runs-on: ubuntu-latest
     steps:

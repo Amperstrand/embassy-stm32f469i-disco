@@ -463,6 +463,7 @@ dependencies = [
  "embedded-test",
  "embedded-test-linker-script",
  "heapless 0.8.0",
+ "hil-screens",
  "linked_list_allocator",
  "nt35510",
  "otm8009a",
@@ -798,6 +799,14 @@ checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
 dependencies = [
  "hash32",
  "stable_deref_trait",
+]
+
+[[package]]
+name = "hil-screens"
+version = "0.1.0"
+dependencies = [
+ "embedded-graphics",
+ "u8g2-fonts",
 ]
 
 [[package]]
@@ -1315,6 +1324,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 1.0.109",
+]
+
+[[package]]
+name = "u8g2-fonts"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "48f7036cfa53b3b2773dc73f52c6f4aac7a88b7d302623a2e3548e4eaea9bb74"
+dependencies = [
+ "embedded-graphics-core",
 ]
 
 [[package]]
