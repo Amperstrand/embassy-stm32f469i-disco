@@ -269,6 +269,36 @@ battery reported `[PASS] (0/0)` and `ALL TESTS PASSED` with nothing run;
 the wrapper now resolves the probe from the board's place, and a suite
 passes only if it ran.
 
+### Test Date: 2026-12-21
+
+The run that PR #43's lock owed, and the full battery with the USB phase
+— the first time phase 3 ran on this board under the wrapper. Nobody at
+the panel; three holds on `f469-specter-film`, signed
+`embassy-stm32f469i-disco#43~est=…`, each released by the wrapper on
+exit. Tree `41d1026`–`e9bd116` (the lock of #43 with the runner fixes of
+#44). Report `hil-results/report_20261221_001201.txt` (with the board run
+of the fixed runner), logs `logs_20261221_001201`, `…_001835`.
+
+| Phase | Result | Tests | Notes |
+|-------------|--------|-------|-------|
+| **Phase 1: embedded-test (`on_target`, probe-rs)** | PASS | 26/26 | on the refreshed lock (#43) |
+| **Phase 2 (RTT)** `extensive_hw_test` | PASS | 22/22 | |
+| **Phase 2 (RTT)** `hw_diag` | PASS | 38/38 | LEDs, GPIO, timers, RNG, ADC, UART, DMA, SDRAM, display, touch |
+| **Phase 2 (RTT)** `board_blinky` | PASS | 13 heartbeats | |
+| **Phase 2 (RTT)** `test_visual_interactive` | SKIP | — | needs a person at the panel (#40) |
+| **Phase 3 (USB)** `async_cdc_minimal`, the echo check | PASS | 20/20 | st-flash, then the CDC cable |
+| **Phase 3 (USB)** `test_usb_cdc_stress` | PASS | 600 packets in 1.5 s | |
+
+What the run found in the harness itself, fixed in #44: the runner
+guessed each ELF under `./target/` and, under a `CARGO_TARGET_DIR` set
+elsewhere (as `~/.cargo/config.toml` sets one on the bench host), phases
+2 and 3 failed every suite with "No such file" after a good build — the
+first run of the night, on the unfixed runner, is that failure; and the
+echo example was paired with a script that waits for a test firmware's
+`TEST` lines.
+
+Not run: anything a person must judge with eyes or a finger (#40).
+
 ### Test Date: 2026-03-26
 
 Testing performed by the **micronuts** firmware (Amperstrand/micronuts), which depends on this BSP for display, SDRAM, and touch initialization. The BSP's own test suite is built but not yet run independently on hardware.
