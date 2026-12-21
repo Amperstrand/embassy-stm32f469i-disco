@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The texts of the two licences the manifest names, `LICENSE-MIT` and
+  `LICENSE-APACHE`: the package declared `MIT OR Apache-2.0` and shipped
+  neither.
+
 ### Changed
 
 - Dependencies refreshed within their compatible ranges (`cargo update`;
