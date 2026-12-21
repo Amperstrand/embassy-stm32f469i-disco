@@ -1,9 +1,11 @@
 //! What the panel says its registers hold, read back over DSI after the board is up.
 //!
-//! On 2026-12-21 two programs with identical framebuffers and identical LTDC and
-//! DSI-host registers showed different pictures: this reads the one place the
-//! difference could be — the panel's own registers, as the initialisation left
-//! them. Run it beside any screen that comes up wrong.
+//! On 2026-12-21 a program's screens came up moved, and nothing it set could be
+//! found at fault: its framebuffer was the drawn screen, and the chip's registers
+//! were this package's own example's. This reads the one place left — the panel's
+//! own registers — and found them the same too. The cause was the reads
+//! themselves in video mode (#48 has the account); this stays as the first thing
+//! to run beside a screen that comes up wrong.
 //!
 //! ```text
 //! cargo run --release --target thumbv7em-none-eabihf --example panel_regs
