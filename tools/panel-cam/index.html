@@ -1,0 +1,219 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>panel-cam</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Dark while it works: the phone's own screen reflects in the panel's glass (2026-12-21). */
+  body { margin: 0; background: #000; color: #406040; font: 11px monospace; }
+  /* Small, not invisible: Chrome stops decoding a video it does not render (2026-12-21). */
+  #v { display: block; width: 96px; height: 72px; object-fit: cover; opacity: 0.7; }
+  #s { padding: 4px 6px; }
+  #d { color: #606060; padding: 0 6px; max-width: 100vw; overflow: hidden; white-space: nowrap; }
+</style>
+<video id="v" autoplay playsinline muted></video>
+<div id="s">starting the camera…</div>
+<div id="d"></div>
+<script src="/jsqr.js"></script>
+<script>
+// The host asks; this page answers with a frame of the rear camera, and — asked to —
+// records video or decodes what it sees. Nothing here is drawn larger than a few pixels:
+// a lit phone screen glares on the panel.
+const v = document.getElementById('v'), s = document.getElementById('s'), d = document.getElementById('d');
+let track = null, cap = null, want = 0, torchWanted = false, stillBroken = false, zoom = null, ev = null, exp = null, iso = null;
+let lastBlob = 0, empties = 0, why = '', mutes = 0;
+let qr = null, decoding = false, decodes = [], rec = null, chunks = [], recChunksWanted = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  for (;;) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } },
+        audio: false,
+      });
+      v.srcObject = stream;
+      camStream = stream;  // the recorder takes the camera's stream, not the element's
+      track = stream.getVideoTracks()[0];
+      track.addEventListener('mute', () => { mutes++; why = 'track muted (the camera went to another tab or app)'; });
+      track.addEventListener('ended', () => { why = 'track ended'; });
+      v.addEventListener('error', () => { why = 'video error ' + (v.error && v.error.code); });
+      // Autoplay alone did not start it on 2026-12-21 (readyState 0 with a live track): ask.
+      try { await v.play(); } catch (e) { why = 'play(): ' + e.name; }
+      try { cap = new ImageCapture(track); } catch (e) { cap = null; }
+      // The torch is off unless the host asks for it: the panel lights itself.
+      try { await track.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) {}
+      break;
+    } catch (e) {
+      s.textContent = 'no camera: ' + e.name + ' — retrying';
+      await sleep(1500);
+    }
+  }
+  if (window.jsQR) { qr = window.jsQR; d.textContent = 'decoder: jsQR'; }
+  nativeOk = 'BarcodeDetector' in window;
+  { // What the camera lets a page set, for the host's log.
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    const st = track.getSettings();
+    await fetch('/capabilities', { method: 'POST', body: JSON.stringify({
+      zoom: caps.zoom, exposureCompensation: caps.exposureCompensation, exposureTime: caps.exposureTime,
+      barcodeDetector: nativeOk, rvfc: 'requestVideoFrameCallback' in HTMLVideoElement.prototype,
+      iso: caps.iso, focusDistance: caps.focusDistance, frameRate: caps.frameRate,
+      settings: { zoom: st.zoom, exposureCompensation: st.exposureCompensation, exposureTime: st.exposureTime, iso: st.iso, frameRate: st.frameRate, width: st.width, height: st.height },
+    }) });
+  }
+  poll();
+  decodeLoop();
+})();
+
+async function videoFrame(quality) {
+  for (let i = 0; i < 20 && v.videoWidth === 0; i++) await sleep(50);
+  if (v.videoWidth === 0) return null;
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  return await new Promise(r => c.toBlob(r, 'image/jpeg', quality || 0.95));
+}
+
+async function grab(kind) {
+  let blob = null;
+  if (kind === 'still' && cap && !stillBroken) {
+    // The camera's own photograph can wait for ever on a black scene (2026-12-21): race it.
+    blob = await Promise.race([cap.takePhoto().catch(() => null), sleep(4000).then(() => 'timeout')]);
+    if (blob === 'timeout') { stillBroken = true; blob = null; d.textContent = 'photograph timed out once: frames of the preview from now on'; }
+  }
+  if (!blob) blob = await videoFrame(kind === 'still' ? 0.98 : 0.95);
+  if (!blob || blob.size === 0) {
+    empties++;
+    // Nothing came: say so, so the host's request ends instead of waiting for its timeout.
+    await fetch('/frame?want=' + want + '&empty=1', { method: 'POST', body: 'none' });
+    return;
+  }
+  lastBlob = blob.size;
+  await fetch('/frame?want=' + want, { method: 'POST', body: blob });
+}
+
+let crop = null, native = false, detector = null, delivered = 0, tLast = 0, deliveredNow = 0, nativeOk = false, mark = '';
+async function decodeLoop() {
+  // Once per delivered camera frame (requestVideoFrameCallback, with the time it was
+  // delivered); requestAnimationFrame when a browser has no such callback. The crop is the
+  // panel in video pixels, set by the host: a code at the camera's full resolution is
+  // decoded where a 640-px downscale left it 3 px a module (2026-12-21).
+  const canvas = document.createElement('canvas');
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  const process = () => {
+    if (!decoding || v.videoWidth === 0) return;
+    const x = crop ? crop[0] : 0, y = crop ? crop[1] : 0;
+    const w = crop ? crop[2] : v.videoWidth, h = crop ? crop[3] : v.videoHeight;
+    // jsQR finds no code in a crop of 500 or 861 px and finds it at 400 and 320 (2026-12-21,
+    // the same frame: its finder-pattern scan is thrown by modules this large); the native
+    // detector takes the full crop.
+    const k = native ? 1 : Math.min(1, 400 / Math.max(w, h));
+    const cw = Math.round(w * k), ch = Math.round(h * k);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    g.drawImage(v, x, y, w, h, 0, 0, cw, ch);
+    const t = performance.now();
+    if (native) {
+      detector.detect(canvas).then((found) => {
+        for (const f of found) if (f.rawValue) decodes.push([Math.round(t * 10) / 10, f.rawValue, Math.round(performance.now() - t)]);
+      }).catch(() => {});
+    } else {
+      const img = g.getImageData(0, 0, w, h);
+      const r = qr(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+      if (r && r.data) decodes.push([Math.round(t * 10) / 10, r.data, Math.round(performance.now() - t)]);
+    }
+    if (decodes.length >= 4000) flushDecodes();
+    if (t - tLast >= 1000) { deliveredNow = delivered; delivered = 0; tLast = t; }
+    delivered++;
+  };
+  if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+    const loop = () => { process(); v.requestVideoFrameCallback(loop); };
+    v.requestVideoFrameCallback(loop);
+  } else {
+    const loop = () => { process(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+}
+
+async function flushDecodes() {
+  if (!decodes.length) return;
+  const batch = decodes; decodes = [];
+  await fetch('/decodes', { method: 'POST', body: JSON.stringify(batch) });
+}
+
+async function record(on) {
+  if (on) {
+    chunks = [];
+    recChunksWanted = 0;
+    const stream = camStream;  // v.captureStream() gave the recorder no frames on Chrome Android (2026-12-21)
+    // What the phone can give; the host reads the actual rate from the file.
+    const mime = ['video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+    rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : {});
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = async () => {
+      const blob = new Blob(chunks, { type: rec.mimeType || 'video/webm' });
+      chunks = [];
+      d.textContent = 'recorded ' + blob.size + ' bytes, sending';
+      await fetch('/recording', { method: 'POST', body: blob });
+      d.textContent = 'recording sent';
+    };
+    rec.onerror = (e) => fetch('/note', { method: 'POST', body: 'recorder error: ' + (e.error && e.error.name || 'unknown') });
+    try { rec.start(1000); } catch (e) { await fetch('/note', { method: 'POST', body: 'recorder start failed: ' + e + ' mime ' + (mime || '(default)') }); }
+    d.textContent = 'recording' + (mime ? ' ' + mime : '');
+  } else if (rec && rec.state !== 'inactive') {
+    rec.stop();
+  }
+}
+
+async function poll() {
+  for (;;) {
+    try {
+      const r = await fetch('/cmd', { cache: 'no-store' });
+      const c = await r.json();
+      if (c.want && c.want !== want) { want = c.want; await grab(c.kind); }
+      if (c.torch === true || c.torch === false) {
+        torchWanted = c.torch;
+        if (track) { try { await track.applyConstraints({ advanced: [{ torch: c.torch }] }); } catch (e) {} }
+      }
+      if (c.decode === true && !decoding) { decoding = true; decodes = []; d.textContent = 'decoding each camera frame'; }
+      if (c.decode === false && decoding) { decoding = false; await flushDecodes(); d.textContent = 'decoder off'; }
+      if ((c.exp === null || typeof c.exp === 'number') && c.exp !== exp && track) {
+        // A fixed exposure time, in the camera's own units (see capabilities.json), or null for auto.
+        exp = c.exp;
+        try { await track.applyConstraints({ advanced: [{ exposureTime: exp }] }); } catch (e) { d.textContent = 'exposure ' + exp + ' refused'; }
+      }
+      if ((c.iso === null || typeof c.iso === 'number') && c.iso !== iso && track) {
+        iso = c.iso;
+        try { await track.applyConstraints({ advanced: [{ iso: iso }] }); } catch (e) { d.textContent = 'iso ' + iso + ' refused'; }
+      }
+      if (typeof c.ev === 'number' && c.ev !== ev && track) {
+        // Exposure compensation, in stops: a full white card clips at auto-exposure (2026-12-21),
+        // and then neither white balance nor the bright end of a grey ramp can be read.
+        ev = c.ev;
+        try { await track.applyConstraints({ advanced: [{ exposureCompensation: ev }] }); } catch (e) { d.textContent = 'ev ' + ev + ' refused'; }
+      }
+      if (typeof c.mark === 'string' && c.mark !== mark) {
+        // A phase's name, in the decoder's own timeline: the firmware's clock is not this one's.
+        mark = c.mark; decodes.push([Math.round(performance.now() * 10) / 10, '#mark ' + mark, 0]);
+      }
+      if (c.crop === null && crop) { crop = null; }
+      if (Array.isArray(c.crop) && c.crop.length === 4 && String(c.crop) !== String(crop)) {
+        crop = c.crop.map(Math.round); d.textContent = 'crop ' + crop.join(',');
+      }
+      if (typeof c.native === 'boolean' && c.native !== native) {
+        native = c.native;
+        if (native && !detector && nativeOk) { detector = new BarcodeDetector({ formats: ['qr_code'] }); d.textContent = 'decoder: BarcodeDetector'; }
+      }
+      if (typeof c.zoom === 'number' && c.zoom !== zoom && track) {
+        zoom = c.zoom;
+        try { await track.applyConstraints({ advanced: [{ zoom: zoom }] }); } catch (e) { d.textContent = 'zoom ' + zoom + ' refused'; }
+      }
+      // The server sends booleans: compared with 'on' until 2026-12-21, the recorder never started.
+      if (c.record === true && (!rec || rec.state === 'inactive')) await record(true);
+      if (c.record === false && rec && rec.state !== 'inactive') await record(false);
+      const st = track ? track.getSettings() : {};
+      s.textContent = (st.width || '?') + 'x' + (st.height || '?') + ' ' + (st.frameRate || '?') + 'fps torch:' + (st.torch === true ? 'ON' : 'off') + ' zoom:' + (st.zoom || 1) + ' ev:' + ev + ' exp:' + (st.exposureTime || 'auto') + ' iso:' + (st.iso || 'auto') + ' frames:' + want + ' fps:' + deliveredNow + (crop ? ' crop' : '') + (native ? ' native' : '') + ' last:' + lastBlob + ' empty:' + empties + ' v:' + v.videoWidth + (v.paused ? ' paused' : '') + ' rs' + v.readyState + ' muted:' + (track && track.muted) + ' mutes:' + mutes + (why ? ' WHY: ' + why : '') + (stillBroken ? ' (preview frames)' : '');
+      if (decoding && decodes.length) await flushDecodes();
+    } catch (e) { await sleep(1000); }
+    await sleep(150);
+  }
+}
+</script>

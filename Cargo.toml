@@ -5,6 +5,9 @@ edition = "2021"
 rust-version = "1.94.0"
 license = "MIT OR Apache-2.0"
 description = "Embassy async BSP for the STM32F469I-Discovery board (display, SDRAM, touch, USB)"
+# The camera bench (docs/panel-cam.md) is of the repository, not of the crate: a phone page,
+# a 257-KB decoder and bench scripts that no user of the BSP runs.
+exclude = ["tools/panel-cam/"]
 readme = "README.md"
 repository = "https://github.com/Amperstrand/embassy-stm32f469i-disco"
 homepage = "https://github.com/Amperstrand/embassy-stm32f469i-disco"
