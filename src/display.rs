@@ -234,6 +234,9 @@ impl DisplayOrientation {
 /// [`Argb8888`]; use `DisplayCtrl<'d, Rgb565>` for 16-bit color.
 pub struct DisplayCtrl<'d, F: DisplayFormat = Argb8888> {
     framebuffer: &'static mut [F::Pixel],
+    /// A second buffer the size of the panel, in the SDRAM behind the first when there is
+    /// room for one: the target of [`back_buffer`](Self::back_buffer).
+    back: Option<&'static mut [F::Pixel]>,
     _ltdc: Ltdc<'d, peripherals::LTDC>,
     dsi: dsihost::DsiHost<'d, peripherals::DSIHOST>,
     orientation: DisplayOrientation,
@@ -277,7 +280,17 @@ impl<'d, F: DisplayFormat> DisplayCtrl<'d, F> {
         #[cfg(feature = "defmt")]
         defmt::info!("DC::new: dsi init done (not yet enabled)");
 
-        let fb_slice = framebuffer_from_bytes::<F>(framebuffer_bytes, orientation.fb_size())?;
+        // The first frame of the SDRAM is the front buffer; the frame behind it, when the
+        // SDRAM holds another, is the back buffer (swap_buffers).
+        let fb_bytes = orientation.fb_size() * F::bpp();
+        let (front, rest) = framebuffer_bytes.split_at_mut(fb_bytes.min(framebuffer_bytes.len()));
+        let fb_slice = framebuffer_from_bytes::<F>(front, orientation.fb_size())?;
+        let back = if rest.len() >= fb_bytes {
+            let (back, _) = rest.split_at_mut(fb_bytes);
+            framebuffer_from_bytes::<F>(back, orientation.fb_size()).ok()
+        } else {
+            None
+        };
         let fb_addr = fb_slice.as_mut_ptr() as u32;
         configure_ltdc(&mut ltdc, orientation);
 
@@ -311,6 +324,7 @@ impl<'d, F: DisplayFormat> DisplayCtrl<'d, F> {
 
         Ok(DisplayCtrl {
             framebuffer: fb_slice,
+            back,
             _ltdc: ltdc,
             dsi,
             orientation,
@@ -329,6 +343,44 @@ impl<'d, F: DisplayFormat> DisplayCtrl<'d, F> {
             self.orientation.height() as usize,
         )
     }
+    /// A second buffer the size of the panel, when the SDRAM behind the first holds one:
+    /// draw into it for as long as it takes, then [`swap_buffers`](Self::swap_buffers).
+    /// `None` when there is no back buffer (the SDRAM given holds one frame only).
+    #[must_use]
+    pub fn back_buffer(&mut self) -> Option<FramebufferView<'_, F>> {
+        let back = self.back.as_mut()?;
+        Some(FramebufferView::new(
+            back,
+            self.orientation.width() as usize,
+            self.orientation.height() as usize,
+        ))
+    }
+
+    /// Whether a back buffer exists: what [`back_buffer`](Self::back_buffer) will give.
+    #[must_use]
+    pub fn has_back_buffer(&self) -> bool {
+        self.back.is_some()
+    }
+
+    /// Shows the back buffer from the panel's next vertical blank, and makes the buffer it
+    /// replaced the back one. The panel never shows half of each: drawn in place, a frame
+    /// the scan catches mid-draw shows half of the old picture and half of the new.
+    /// Returns `false`, and does nothing, when there is no back buffer.
+    pub fn swap_buffers(&mut self) -> bool {
+        let Some(back) = self.back.as_mut() else {
+            return false;
+        };
+        core::mem::swap(&mut self.framebuffer, back);
+        stm32_metapac::LTDC
+            .layer(0)
+            .cfbar()
+            .write(|w| w.set_cfbadd(self.framebuffer.as_ptr() as u32));
+        stm32_metapac::LTDC
+            .srcr()
+            .modify(|w| w.set_vbr(stm32_metapac::ltdc::vals::Vbr::RELOAD));
+        true
+    }
+
     /// Access the underlying DSI host peripheral.
     pub fn dsi(&mut self) -> &mut dsihost::DsiHost<'d, peripherals::DSIHOST> {
         &mut self.dsi
