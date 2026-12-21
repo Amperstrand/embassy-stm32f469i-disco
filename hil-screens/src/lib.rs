@@ -46,6 +46,8 @@ use u8g2_fonts::{
 #[cfg(feature = "std")]
 extern crate std;
 
+pub mod bench;
+pub mod qr;
 pub mod suite;
 
 /// The panel's width in pixels, portrait.
