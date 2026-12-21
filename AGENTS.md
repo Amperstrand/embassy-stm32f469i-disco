@@ -324,6 +324,7 @@ every table of these runs is in
 | QR from photographs | v10 at 7 px and v13 at 6 px a module decoded as sent; v15 at 5, v20 at 4 and 3 not | `qr_static` |
 | A stream of forty v13 codes | swapped at the vertical blank, 78 of 80 codes seen at 8 a second and 91 of 160 at 16; drawn in place, 58 of 80 and 33 of 160 | `qr_stream` |
 | Draw-to-photon at the centre | LED change to half-luminance, mean 38 ms over 157 flips (a 27-fps camera) | `latency` |
+| The microphones | 19,531 samples a second; noise floor −80 dBFS a bin; the phone's vibration motor against the board at −41 dBFS against a −67 floor. Not heard: the phone's speaker (face-down on the board). SB6 is open on this board: ST's clock path is dead, TIM4 clocks the microphone itself ([`docs/microphones.md`](docs/microphones.md)) | `mics`, `mics_line` |
 
 Not measured: the panel at its pixel pitch (the camera has 3.4 pixels to the panel's one);
 an absolute colour or luminance; the fork's runner on the reviewed crate.

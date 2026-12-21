@@ -1,0 +1,97 @@
+# The microphones
+
+Three IMP34DT05TR digital MEMS microphones are on the board (UM1932 §4.6; the mb1189
+schematic), one of them on the data wire at a time — as shipped, U2 and U6 are the pair
+and SB18 closes the wire to PD6. They are PDM: a clock in, a one-bit density out.
+[`mics`](crate::mics) reads them: [`Microphones::new`] starts the clock and the link,
+[`Microphones::read`] gives samples, and [`Cic`] is the decimator.
+
+## How the board wires them, and what ST's board file does with that
+
+| Signal | Pin | What drives it |
+| --- | --- | --- |
+| the bit clock, `I2S3_CK` | PB3 (AF6) | SPI3 in master receive: 78,125 frames of 32 bits a second, 2.5 MHz |
+| the word select, `I2S3_WS` | PA4 (AF6) | SPI3; nothing reads it |
+| the data, `I2S3_SD` | PD6 (AF5) | the microphone. ST's header calls this pad "I2S3ext"; the chip's pin table has it as SPI3's own `I2S_SD`, so the main instance receives there and no `I2S3ext` is involved |
+| the bit clock back | PD12 (AF2, `TIM4_CH1`) | through R87 from the `I2S3_CK` net — **but only if SB6, from PB3 to that net, is closed** |
+| the microphone's clock, `MIC_CK` | PD13 (AF2, `TIM4_CH2`) | TIM4: half of what it counts |
+
+ST's `stm32469i_discovery_audio.c` has SPI3 in master receive at four times 16 kHz, and
+TIM4 counting the bit clock that comes back on PD12, giving the microphone half of it
+(1.024 MHz). On this bench's board **SB6 is open**: PB3 carries the bit clock (read
+high in 9660 of 20000 samples) and PD12 reads low pulled up or down, so TIM4 never counts
+and the microphone gets no clock. ST's own code hedges this ("connected to PB3 via jamper
+JP4") and the manual does not mention it. So [`MicClock::Timer`] has TIM4 count its own
+clock instead, at the bit clock's rate: the I2S clock (PLLI2S_R, 45 MHz over 18) and the
+timer clock (90 MHz over 36) are both whole divisions of the same 1 MHz, so the two clocks
+hold step exactly. [`MicClock::FromPin`] is ST's way, for a board whose SB6 is closed.
+
+The microphone's clock is **1.25 MHz**, inside the IMP34DT05's 1.2 to 3.25 MHz; ST's
+1.024 MHz is under it, and ST's own forum says of that rate that behaviour "can not be
+guaranteed".
+
+## The data is on the wire half the time
+
+An IMP34DT05 drives its data on one half of its clock period and goes high-impedance on
+the other, so that two can share a wire (its datasheet, Table 6; AN5027). The link
+samples at twice the clock: of every two samples, one is data and the other is a
+floating line. [`Cic`] keeps one of each pair, the half the board's L/R strap makes valid,
+and decimates 64 of those bits into one sample: **19,531 samples a second**, second
+order, in wrapping arithmetic. Read without this, the stream is half ones, with no
+structure and no sound — which is what the first hour of 2026-12-21 saw.
+
+## What was seen (2026-12-21, one board, `mics` and `mics_line`)
+
+- The link: 19,531 samples a second as designed (19,515–19,535 read); the raw wire 498–499
+  ones per thousand.
+- The noise floor: about **−80 dBFS a bin** (39 Hz), which is a 64-dB-SNR part's noise
+  spread over its band — the IMP34DT05's figure. The lowest bins carry a slow wander
+  (a DC offset that differs between boots, within ±160).
+- **The microphone answers a mechanical input**: the phone's vibration motor against the
+  board put the 250-Hz bin at **−41 dBFS** against a −67 floor, decaying as the motor
+  stopped. So the path is acoustic-mechanical and alive.
+- **Not heard: a 1-kHz tone from the phone's speaker** at volume 14 of 15, with Android's
+  audio HAL reporting the speaker active: −90 dBFS at 1 kHz, under the floor. The phone
+  lies face-down on the board for the camera; its speakers fire away from it. Whether the
+  microphone's port is shadowed by the phone's body or the speaker is quiet is not settled
+  here: a person at the bench with the phone's speaker held to the board settles it.
+- [`mics_line`]: with the clock running, PD6 reads 48 % high with no pull, a pull-up or a
+  pull-down alike — a driving output; with the clock stopped it follows the pull — the
+  output is high-impedance, so "all zeros without a clock" was a floating line, not a
+  microphone's silence.
+
+## Not done
+
+- An acoustic modem (the `ggwave` crate, MIT, `no_std`: 8–16 B/s) — the receiving code is
+  ready for it, the bench's rig is not: it needs the phone's speaker to reach the board.
+- A better decimator: the CIC's rejection of the bands that fold in at multiples of the
+  sample rate is a second-order filter's. ST uses a 64-tap FIR.
+- Which half of the wire is the data ([`Cic::SELECT`]) settled by a tone: both halves
+  gave the noise floor and the motor to within a decibel.
+
+## The clock
+
+[`config_180_i2s`] adds PLLI2S to [`config_180`]: 1 MHz into the PLL (the main PLL's ÷8,
+shared on this chip), ×270, ÷6 on R — 45 MHz. A program that does not need the
+microphones keeps [`config_180`]; with the display, the microphones take nothing the
+display uses (the LTDC clock is PLLSAI).
+
+```rust,ignore
+let p = embassy_stm32::init(embassy_stm32f469i_disco::config_180_i2s());
+static DMA_BUF: StaticCell<[u16; 64]> = StaticCell::new();
+bind_interrupts!(struct Irqs {
+    DMA1_STREAM2 => embassy_stm32::dma::InterruptHandler<embassy_stm32::peripherals::DMA1_CH2>;
+});
+let mut mics = Microphones::new(
+    p.SPI3, p.DMA1_CH2,
+    MicPins { sd: p.PD6, ws: p.PA4, ck: p.PB3, clock_in: p.PD12, clock_out: p.PD13 },
+    MicClock::Timer, DMA_BUF.init([0; 64]), Irqs,
+);
+let mut block = [0i16; 512];
+mics.read(&mut block).await;
+```
+
+[`Microphones::new`]: crate::mics::Microphones::new
+[`Microphones::read`]: crate::mics::Microphones::read
+[`config_180_i2s`]: crate::config_180_i2s
+[`config_180`]: crate::config_180

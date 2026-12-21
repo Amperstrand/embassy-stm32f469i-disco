@@ -43,9 +43,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs/evidence/camera-bench-2026-12-21.md`: every table of the day's runs, from
   the tools' output, and five images.
 
+- `mics`: the three IMP34DT05TR microphones, read as ST's board file wires them — SPI3
+  in master receive, TIM4 halving a clock onto PD13, a second-order CIC to 19,531
+  samples a second — and `config_180_i2s` (PLLI2S at 45 MHz, a whole division to the
+  bit clock). `MicClock::Timer` has TIM4 count its own clock at the bit clock's rate,
+  synchronous with the I2S by construction: this bench's board has SB6 open, so the
+  bit clock never comes back on PD12 and ST's path gives the microphone no clock. The
+  decimator keeps one of every two samples on the wire, because the microphone drives
+  its data for half of each clock period and floats for the rest. `docs/microphones.md`.
+  Seen on 2026-12-21: 19,531 samples a second; a noise floor of −80 dBFS a bin, the
+  64-dB-SNR part's; the phone's vibration motor against the board at −41 dBFS against
+  a −67 floor. Not heard: the phone's speaker, which lies face-down and fires away
+  from the board. Examples `mics` (the levels and a spectrum over RTT) and `mics_line`
+  (the data line pulled, with and without the clock).
 ### Changed
-
-- Dependencies refreshed within their compatible ranges (`cargo update`;
+ (`cargo update`;
   66 version changes, 157 → 151 packages, no source change). Of the direct
   dependencies: `embassy-time` 0.5.1 → 0.5.2, `embedded-test` 0.7.1 →
   0.7.3, `defmt` 1.0.1 → 1.2.0, `defmt-rtt` 1.1.0 → 1.3.1, `cortex-m`
