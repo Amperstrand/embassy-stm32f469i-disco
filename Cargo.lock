@@ -465,6 +465,7 @@ dependencies = [
  "heapless 0.8.0",
  "hil-screens",
  "linked_list_allocator",
+ "micromath",
  "nt35510",
  "otm8009a",
  "panic-halt",

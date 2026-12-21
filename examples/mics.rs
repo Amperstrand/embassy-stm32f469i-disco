@@ -1,0 +1,252 @@
+//! The microphones, heard over RTT. At boot the decimator checks itself and the clock tree
+//! and the link say what they hold; then, every eighth of a second, the log gives the
+//! sample rate, how many of the raw samples were ones (half, for a microphone in silence;
+//! all or none for one with no clock), the quietest and loudest sample, a spectrum of
+//! sixteen bins from 250 Hz to 4 kHz in decibels under full scale (a tone from the phone
+//! lights its bin; this bench's phone lying face-down on the board gets none of it to the
+//! microphone, but its vibration motor does: −41 dBFS against a −67 floor, 2026-12-21),
+//! and a window of the raw bits.
+//!
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --example mics
+//! ```
+#![no_std]
+#![no_main]
+
+use core::fmt::Write as _;
+
+use defmt::{info, warn};
+use embassy_executor::Spawner;
+use embassy_stm32::bind_interrupts;
+use embassy_stm32f469i_disco::mics::{Cic, MicClock, MicPins, Microphones, Read, SAMPLE_HZ};
+use micromath::F32Ext;
+use static_cell::StaticCell;
+use stm32_metapac::{GPIOB, GPIOD, RCC, SPI3, TIM4};
+use {defmt_rtt as _, panic_probe as _};
+
+bind_interrupts!(struct Irqs {
+    DMA1_STREAM2 => embassy_stm32::dma::InterruptHandler<embassy_stm32::peripherals::DMA1_CH2>;
+});
+
+static DMA_BUF: StaticCell<[u16; 64]> = StaticCell::new();
+
+/// Samples a block for the spectrum: 512 is 26 ms.
+const BLOCK: usize = 512;
+/// The bins: (k + 1) × 250 Hz.
+const BINS: usize = 16;
+
+#[embassy_executor::main]
+async fn main(_spawner: Spawner) {
+    let p = embassy_stm32::init(embassy_stm32f469i_disco::config_180_i2s());
+    info!("mics: {} samples a second expected", SAMPLE_HZ);
+    self_check();
+    let buf = DMA_BUF.init([0; 64]);
+    let mut mics = Microphones::new(
+        p.SPI3,
+        p.DMA1_CH2,
+        MicPins {
+            sd: p.PD6,
+            ws: p.PA4,
+            ck: p.PB3,
+            clock_in: p.PD12,
+            clock_out: p.PD13,
+        },
+        MicClock::Timer,
+        buf,
+        Irqs,
+    );
+    clock_report().await;
+    let mut block = [0i16; BLOCK];
+    let mut seen = Read::default();
+    let mut t0 = embassy_time::Instant::now();
+    let mut blocks = 0usize;
+    loop {
+        let r = mics.read(&mut block).await;
+        seen.samples += r.samples;
+        seen.bits += r.bits;
+        seen.one_bits += r.one_bits;
+        blocks += 1;
+        let micros = (embassy_time::Instant::now() - t0).as_micros();
+        if micros >= 125_000 {
+            let (lo, hi) = block
+                .iter()
+                .fold((i16::MAX, i16::MIN), |(a, b), &s| (a.min(s), b.max(s)));
+            let mean = block.iter().map(|s| s.unsigned_abs() as u32).sum::<u32>() / BLOCK as u32;
+            info!(
+                "{} samples/s; raw PDM bits one: {}/{} = {}‰; level min {} max {} mean-abs {}",
+                seen.samples as u64 * 1_000_000 / micros,
+                seen.one_bits,
+                seen.bits,
+                seen.one_bits * 1000 / seen.bits,
+                lo,
+                hi,
+                mean
+            );
+            info!(
+                "  half {}: spectrum, 250 Hz to 4 kHz: {}",
+                (blocks / 20) % 2,
+                spectrum(&block).as_str()
+            );
+            if blocks.is_multiple_of(2) {
+                // the wire behind a sample: its ones (about half), and six halfwords as hex
+                let raw = r.first;
+                let ones: u32 = raw.iter().map(|h| h.count_ones()).sum();
+                let mut hex = heapless::String::<48>::new();
+                for h in raw.iter().take(6) {
+                    let _ = write!(hex, "{:04x} ", h);
+                }
+                info!("  wire: {} ones of 256; first six: {}", ones, hex.as_str());
+            }
+            seen = Read::default();
+            t0 = embassy_time::Instant::now();
+        }
+    }
+}
+
+/// Sixteen bins by Goertzel, each the amplitude of a sine at that frequency in decibels
+/// under full scale: (k + 1) × 250 Hz before the microphone's clock is what it is.
+fn spectrum(block: &[i16; BLOCK]) -> heapless::String<96> {
+    let w = 2.0 * core::f32::consts::PI / SAMPLE_HZ as f32;
+    let mut out = heapless::String::new();
+    for k in 0..BINS {
+        let f = (k as f32 + 1.0) * 250.0;
+        let coeff = 2.0 * (f * w).cos();
+        let (mut s1, mut s2) = (0f32, 0f32);
+        for &x in block.iter() {
+            let s0 = x as f32 + coeff * s1 - s2;
+            s2 = s1;
+            s1 = s0;
+        }
+        let amplitude = 2.0 * (s1 * s1 + s2 * s2 - coeff * s1 * s2).sqrt() / BLOCK as f32;
+        let db = 20.0 * (amplitude / 32768.0 + 1e-9).log10();
+        let _ = write!(out, "{} ", db.round() as i32);
+    }
+    out
+}
+
+/// What the clock tree and the link say of themselves: read back, over RTT.
+async fn clock_report() {
+    info!(
+        "RCC PLLI2SCFGR {:08x} (N bits 14:6, P 17:16, Q 27:24, R 30:28); DCKCFGR {:08x}; RCC_CR {:08x}",
+        RCC.plli2scfgr().read().0,
+        RCC.dckcfgr().read().0,
+        RCC.cr().read().0
+    );
+    let pr = SPI3.i2spr().read();
+    info!(
+        "SPI3 I2SPR: I2SDIV {} ODD {} (a division of {}); I2SCFGR {:08x}; CR2 {:08x}",
+        pr.i2sdiv(),
+        pr.odd().to_bits(),
+        2 * pr.i2sdiv() as u32 + pr.odd().to_bits() as u32,
+        SPI3.i2scfgr().read().0,
+        SPI3.cr2().read().0
+    );
+    let mut nonzero = 0;
+    let mut high13 = 0;
+    let mut high12 = 0;
+    let mut high3 = 0;
+    for _ in 0..20000 {
+        if TIM4.cnt().read().cnt() != 0 {
+            nonzero += 1;
+        }
+        let d = GPIOD.idr().read().0;
+        if d & (1 << 13) != 0 {
+            high13 += 1;
+        }
+        if d & (1 << 12) != 0 {
+            high12 += 1;
+        }
+        if GPIOB.idr().read().0 & (1 << 3) != 0 {
+            high3 += 1;
+        }
+    }
+    info!(
+        "TIM4: CNT non-zero in {} of 20000 reads (CR1 {:x} SMCR {:x} CCMR1 {:x} PSC {} ARR {} CCR2 {} CCER {:x}); \
+         PD13 the microphone's clock high in {}; PD12 high in {}; PB3 the bit clock high in {}",
+        nonzero,
+        TIM4.cr1().read().0,
+        TIM4.smcr().read().0,
+        TIM4.ccmr_input(0).read().0,
+        TIM4.psc().read(),
+        TIM4.arr().read().arr(),
+        TIM4.ccr(1).read().ccr(),
+        TIM4.ccer().read().0,
+        high13,
+        high12,
+        high3
+    );
+    // PD12 with a pull, then with the other: a floating pin follows the pull; a driven one does not.
+    GPIOD
+        .pupdr()
+        .modify(|w| w.set_pupdr(12, stm32_metapac::gpio::vals::Pupdr::PULL_UP));
+    let up = GPIOD.idr().read().0 & (1 << 12) != 0;
+    GPIOD
+        .pupdr()
+        .modify(|w| w.set_pupdr(12, stm32_metapac::gpio::vals::Pupdr::PULL_DOWN));
+    let down = GPIOD.idr().read().0 & (1 << 12) != 0;
+    GPIOD
+        .pupdr()
+        .modify(|w| w.set_pupdr(12, stm32_metapac::gpio::vals::Pupdr::FLOATING));
+    info!(
+        "PD12 pulled up reads {}, pulled down reads {}: {} the pin floats; PD6: AF {:x} for {} (I2S3_SD is 5), MODER {:x}",
+        up,
+        down,
+        if up && !down { "" } else { "does NOT" },
+        (GPIOD.afr(0).read().0 >> 24) & 0xf,
+        "PD6",
+        (GPIOD.moder().read().0 >> 12) & 3
+    );
+}
+
+/// The decimator on a known stream, as the host tests do: silence quiet, a loud tone loud.
+/// A first-order sigma-delta over a signal, as a microphone's.
+fn self_check() {
+    fn pdm(signal: impl Fn(usize) -> i32, bits: usize) -> heapless::Vec<u16, 1024> {
+        let mut err = 0i32;
+        let mut out: heapless::Vec<u16, 1024> = heapless::Vec::new();
+        for k in 0..bits {
+            err += signal(k);
+            let on = err >= 0;
+            err -= if on { 16384 } else { -16384 };
+            if k.is_multiple_of(16) {
+                out.push(0).ok();
+            }
+            if on {
+                *out.last_mut().unwrap() |= 1 << (15 - k % 16);
+            }
+        }
+        out
+    }
+    let mut quiet = Cic::new();
+    let mut worst = 0i16;
+    for h in pdm(|_| 0, 128 * 40) {
+        if let Some(s) = quiet.push(h) {
+            worst = worst.max(s.saturating_abs());
+        }
+    }
+    let mut loud = Cic::new();
+    let mut peak = 0i16;
+    let tone = pdm(
+        |k| {
+            (0.9 * 16384.0 * (2.0 * core::f32::consts::PI * 500.0 * k as f32 / 1_250_000.0).sin())
+                as i32
+        },
+        128 * 40,
+    );
+    for h in tone {
+        if let Some(s) = loud.push(h) {
+            peak = peak.max(s.saturating_abs());
+        }
+    }
+    if worst <= 64 && peak > 20000 {
+        info!(
+            "decimator: silence {} loud {} — as it should be",
+            worst, peak
+        );
+    } else {
+        warn!(
+            "decimator: silence {} loud {} — NOT as it should be",
+            worst, peak
+        );
+    }
+}

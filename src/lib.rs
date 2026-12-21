@@ -4,6 +4,7 @@
 //!
 //! - `display` (default) — DSI/LTDC display via NT35510, embedded-graphics support, SDRAM controller
 //! - `touch` (default) — FT6X06 capacitive touch via I2C1
+//! - [`mics`] — the IMP34DT05TR microphones over SPI3 in master receive (`docs/microphones.md`)
 //!
 //! # Quick start
 //!
@@ -24,7 +25,9 @@
 pub mod clock;
 pub mod usb;
 
-pub use clock::{config_168, config_180, config_usb_only, SYSCLK_HZ_168, SYSCLK_HZ_180};
+pub use clock::{
+    config_168, config_180, config_180_i2s, config_usb_only, SYSCLK_HZ_168, SYSCLK_HZ_180,
+};
 pub use usb::{reset_usb_phy, send_with_zlp, CdcAcmWriter};
 
 #[cfg(feature = "display")]
@@ -49,6 +52,8 @@ pub mod display;
 /// Touch controller: FT6X06 capacitive touch via I2C1.
 #[cfg(feature = "touch")]
 pub mod touch;
+
+pub mod mics;
 
 #[cfg(all(feature = "display", feature = "touch"))]
 mod bist;
