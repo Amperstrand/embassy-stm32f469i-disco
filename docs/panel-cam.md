@@ -1,0 +1,229 @@
+# The camera bench
+
+A Samsung S20 phone on the `f469-specter-film` seat looks at the panel of an
+STM32F469I-DISCO. A page in its Chrome (`tools/panel-cam/index.html`, served over
+`adb reverse`) hands the host the camera's photographs, frames of its 60 fps preview,
+recordings, and what it decodes of what it sees. The firmware holds screens and names
+them over RTT (`HOLD <name>`); the host photographs each and measures the photograph
+against its own render of the same screen.
+
+It exists because there is nothing else to look with. There is no photometer, no colour
+patches, no ruler at this bench: every reference is drawn by firmware and rendered by
+the host from the same pixels, and the camera is not calibrated. So every number here
+is **as the camera sees it** — an order, a ratio, a position — never an absolute
+luminance or colour. What that can establish, and what it cannot, is in [what the
+camera can and cannot say](#what-the-camera-can-and-cannot-say).
+
+The tooling moved here from the bench scripts that found the [DCS read
+fault](known-issues.md#dcs-reads-in-video-mode-moved-the-panels-picture-fixed-2026-12-21)
+on 2026-12-21; the measures below are from that day's runs.
+
+## What runs where
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| `tools/panel-cam/server.py` + `index.html` + `jsQR.js` | host; the page in the phone's Chrome | `grab?kind=still` (the camera's own 4000×3000 photograph), `grab?kind=video` (a 1920×1440 frame of the preview), `control?zoom=&ev=&crop=&native=&decode=&record=&mark=`, `decodes.jsonl` (one line a decode: the page's clock, the text, the decode's time), `recording-*.webm`, `capabilities.json` |
+| `tools/panel-cam/panelmeasure.py` | host | the rig file (the panel's corners in a photograph and its turn), rectification of a photograph to the 480×800 panel, the shift of a photograph against a render |
+| `tools/panel-cam/camcalib.py` | host | the rig file from three photographs: the white card (where to look), the `edges` card (the panel's own boundary), the `corner` card (which way is upright) |
+| `tools/panel-cam/panelbench.py` | host | the fifteen measuring cards, measured: Markdown and `measure.json` |
+| `tools/panel-cam/qr-check.py`, `qr-rate.py`, `qr-tearing.py`, `qr-crop.py` | host | QR codes: from photographs, from the page's decodes, from a recording frame by frame; and where to crop |
+| `tools/panel-cam/qr-matrices.py` | host | the QR codes the examples show, as module bits |
+| `tools/panel-cam/bench/` | the bench host | `env.sh` (where things are), `cam-session.sh` (one signed hold: the page up, the torch off, then a command), `cam-follow.sh` (flash a firmware that says `HOLD <name>` and photograph each hold), `bench-run.sh` (calibrate, the DSI patterns, the cards in both formats, the report), `phase2-run.sh` (LEDs, DSI patterns, static QR), `qr-session.sh` + `qr-stream-run.sh` (calibrate, the stream decoded and recorded, both reports), `qr-diag.sh` (what the video sees of a held code, the recorder), `latency-run.sh` (the latency firmware recorded at zoom 1) |
+| `hil-screens::bench` | firmware (host-testable) | the measuring cards |
+| `examples/white_card.rs`, `panel_bench.rs`, `panel_bench_565.rs`, `dsi_pattern.rs`, `qr_static.rs`, `qr_stream.rs`, `led_probe.rs`, `latency.rs` | firmware | what the camera looks at |
+
+A session runs under the bench lock and a signed hold, as `AGENTS.md` and
+`docs/labgrid.md` say. The sequence is: start the server and the page
+(`cam-session.sh`: it force-stops Chrome first — Chrome does not hand the camera from a
+tab that holds it to a new one), calibrate the rig at the session's zoom, then flash
+and follow. **Calibrate in every session, at the zoom the session uses:** the rig
+moves between sessions, and a quad from another zoom reads every card off the panel.
+
+The page sets `zoom`, `ev` (exposure compensation) and, on some phones, a fixed
+exposure; `capabilities.json` says what the camera allows. On this S20: zoom 1–8,
+exposure compensation −2 to +2, and a fixed exposure is refused (its settings never
+change). The bench runs at **zoom 2.5 and −2 stops**; why is under
+[exposure](#exposure).
+
+## The measuring cards
+
+`hil-screens::bench` draws fifteen cards, each a reference the host also renders
+(`cargo run -p hil-screens --features std --example render` writes `bench-<card>.ppm`).
+`panel_bench` shows them in RGB888, `panel_bench_565` in RGB565, twelve seconds a card:
+
+| Card | What it measures |
+| --- | --- |
+| `white`, `black` | the ends: uniformity over a 3×4 grid of cells |
+| `red`, `green`, `blue` | the primaries as the camera sees them: chromaticity and clipping |
+| `grey16` | sixteen rows of grey, 0 to 255: monotonic? which steps the camera tells apart? |
+| `ramps` | red, green and blue each in sixteen steps: does one channel move the others? |
+| `rulerx`, `rulery` | a tick every 20 px: where each lands in a photograph |
+| `gratings` | line gratings at 2, 4, 8 and 16 px, across and down: the camera's modulation per pitch |
+| `edges` | a one-pixel line on each of the panel's edges, and one 10 px in: the outermost pixels shown |
+| `checker8` | an 8-px checkerboard |
+| `bars`, `text` | the suite's colour bars and text card |
+| `corner` | one mark in one corner: tells a photograph upright from upside down, and the rectification's error |
+
+### What the run of 2026-12-21 measured
+
+One board, one S20, zoom 2.5, −2 stops, each card held twelve seconds and photographed
+after six (`bench-run.sh 6`; `measure.json` in the evidence). RGB888 and RGB565 read
+the same to the camera's noise; the columns are the two formats.
+
+| Measure | RGB888 | RGB565 |
+| --- | --- | --- |
+| white, as the camera sees it (RGB); share clipped | 143, 147, 152; 0.000 | 143, 147, 152; 0.000 |
+| red; green | 198, 23, 1; 1, 178, 2 | 198, 24, 1; 1, 178, 2 |
+| blue; share clipped | 1, 0, 254; **0.70** | 1, 0, 254; **0.70** |
+| black | 22, 27, 37 | 23, 28, 39 |
+| white: dimmest / brightest cell over the centre | 0.95 / 1.02 | 0.95 / 1.02 |
+| black: dimmest / brightest cell over the centre | 0.88 / 1.82 | 0.85 / 1.82 |
+| grey ramp monotonic; rows clipped | yes; none | yes; none |
+| grey ramp: smallest / largest step (camera counts) | 0.97 / 25.2 | 0.76 / 23.6 |
+| red, green, blue ramps monotonic | yes, yes, yes | yes, yes, yes |
+| the corner mark, drawn at (70, 70) | (58, 58) | (58, 58) |
+| the text card, shifted from its render | −3, 4 px | −3, 4 px |
+| gratings, modulation at 2 / 4 / 8 / 16 px | 0.03 / 0.07 / 0.47 / 0.64 | 0.02 / 0.07 / 0.47 / 0.67 |
+| the outer line, rows 0, 1, 2 | 102, 59, 48 | 104, 61, 50 |
+| the bars, named by chromaticity | in the drawn order | in the drawn order |
+
+Read as: at this exposure the panel's primaries are pure to the camera (one channel at
+full, the others under 2 % of it); the grey axis rises monotonically with no step the
+camera cannot see; the three colour ramps rise without moving the other channels (at
+full red, the others are under a fifth of it — the camera's own crosstalk, since the
+full-red card reads 198, 23, 1); the eight bars come out in the order they were drawn,
+which is what a swapped red and blue would break; a line one panel pixel wide at the
+panel's very edge is shown and is gone by two pixels in. The black card's brightest cell
+is the bench light's reflection on the panel, 1.8× the centre: the camera's, not the
+panel's.
+
+What the camera cannot do at this distance is resolve the panel's pixels: the 2- and
+4-px gratings are at its sampling limit (0.03 and 0.07), the 8-px one is seen (0.47).
+Single-pixel defects, sub-pixel geometry and the pixel pitch are **not measured here**;
+IDMS asks for 10 to 30 camera pixels per display pixel for those and this rig has 3.4.
+
+## Exposure
+
+The panel fills a quarter of the frame at zoom 1, and the camera meters the dark bench
+around it: left to itself it overexposes the panel at every setting of zoom 1.5, held
+for thirty seconds or three, with every white pixel at 255 and seven of the eight bars
+clipped — no colour can be read from that. Zoom 2.5 makes the panel dominate the
+metering and −2 stops brings white to 143–152. Blue still clips at 70 %: the camera
+gains up on a card whose only light is blue, and that is the camera's limit. A fixed
+exposure would be the right answer and this phone refuses it (`capabilities.json`:
+`exposureTime` is offered, its setting never moves).
+
+Each card is held twelve seconds and photographed after six: at four seconds every
+photograph showed the *next* card (the still takes a second and a half after the host
+has waited), and at eight the camera's exposure was still settling on a bright card
+after a dark one.
+
+## QR codes, from the panel to a phone
+
+`qr_static` holds five codes; `qr_stream` streams forty. The BSP encodes nothing: the
+codes are the host's (`tools/panel-cam/qr-matrices.py`, Python `qrcode`), as module
+bits in `examples/common/qr_matrices.rs`, and the examples blit them — whole pixels a
+module, no anti-aliasing, a four-module quiet zone. A device that must encode belongs
+where the payload is known; `qrcode-generator` 6.1 and `fast_qr` 0.15 are both MIT and
+`no_std` if it does.
+
+From photographs at zoom 2.5 (`qr-check.py`, 2026-12-21):
+
+| Code | px a module | the photograph, 4000×3000 | a 1920×1440 frame |
+| --- | --- | --- | --- |
+| v10, L, 271 characters | 7 | decoded, as sent | decoded, as sent |
+| v13, L, 425 characters | 6 | decoded, as sent | decoded, as sent |
+| v15, M, 412 characters | 5 | not decoded | not decoded |
+| v20, L, 858 characters | 4 | not decoded | not decoded |
+| v20, L | 3 | not decoded | not decoded |
+
+The three that failed are the same size on the panel as the two that decoded (420–462 px
+across), with more modules in it. The limit is the panel's pixel pitch against the
+camera's sampling of its subpixels, not the camera's resolution: **on this panel a
+module needs six panel pixels for this phone to read it.** The stream is therefore v13
+in alphanumeric mode — 560 data characters where byte mode holds 425 — at 6 px a module.
+
+## The stream, and the back buffer
+
+`qr_stream` cycles forty v13 codes (ECC L, alphanumeric mode, 560 data characters each,
+6 px a module) at two, four, six, eight, twelve and sixteen codes a second — first drawn
+in place, then drawn into the back buffer and swapped at the vertical blank. One code
+takes **54 ms to draw** (310k pixel writes into SDRAM the CPU reaches uncached: ~31 cycles
+a store), in both modes; the swap itself is instant.
+
+`DisplayCtrl::back_buffer` gives a second buffer of the panel's size from the SDRAM
+behind the first when there is room for one, and `swap_buffers` points the LTDC layer at
+it with a reload at the next vertical blank: the panel never shows half of each.
+
+What a 30-frames-a-second recording holds (`qr-tearing.py`, zxing-cpp on every frame;
+`docs/evidence/camera-bench-2026-12-21.md` has the whole tables):
+
+| Codes a second | drawn in place: codes the camera saw, of those shown; torn frames of 300 | swapped: codes seen; torn frames |
+| --- | --- | --- |
+| 2 | 22 of 20; 30 | 21 of 20; 7 |
+| 4 | 41 of 40; 53 | 40 of 40; 21 |
+| 6 | 57 of 60; 51 | 61 of 60; 41 |
+| 8 | **58 of 80**; 125 | **78 of 80**; 40 |
+| 12 | **45 of 120**; 198 | **85 of 120**; 66 |
+| 16 | **33 of 160**; 217 | **91 of 160**; 95 |
+
+Drawn in place, the share of torn frames climbs from a tenth to three quarters as the
+rate rises, because the 54-ms draw overlaps the panel's 24-ms scan. Swapped, it stays at
+2–32 %: what remains is the camera catching the panel's own scan as one code gives way to
+the next, which no buffer can prevent — a code shown for N camera frames costs one of
+them. **Eight codes a second is this panel's practical ceiling for a 30-fps phone
+camera**: every code arrives (78 of 80). Above that the camera's frame rate, not the
+panel, loses codes.
+
+What the *page* decoded is a different limit: jsQR at 400 px takes about 70 ms a decode
+on this phone, so it reads at most four or five codes a second however many are shown —
+**about 2 KB/s**, with all forty codes received in ten seconds at four a second. The
+phone's native `BarcodeDetector` was no faster here (105 ms on the full crop) and read
+fewer of the torn frames. The page crops to the code at full video resolution and scales
+that to 400 px for jsQR because **jsQR finds no code in a crop of 500 or 861 px and finds
+it at 400 and 320** — the same frame, which zxing-cpp reads at every scale.
+
+The recorder delivers 16–29 frames a second, not the 60 the preview claims, and less
+when the page's decoder is busy on the same thread. The tools read the rate from the
+frames' timestamps, never from the header, which claims 1000.
+
+## Draw-to-photon latency
+
+`latency` changes all four user LEDs and draws an eighty-row band at the centre of the
+panel in the same iteration, four times a second. The LEDs are **in the camera's view at
+zoom 1 and not at 2.5** (`led_probe`); at zoom 1 a 27-fps recording of 173 flips gave,
+from LED change to the band's half-luminance (`latency.py`): **mean 38 ms, median 43 ms,
+range 5–77 ms**, 157 flips paired. A frame is 37 ms, so one flip says nothing and the mean
+is good to a few ms; the band's own draw is 4.5 ms of it, the rest is the wait for the
+panel's scan to reach the centre (0–24 ms) and the panel's response.
+
+## The DSI host's own patterns
+
+`dsi_pattern` sets `DSI_VMCR` bit 16 (PGE, the video-mode pattern generator) and bit 20
+(PGM, BER over colour bars); the F469 SVD names them, embassy's metapac does not, so
+the BSP writes the bits. The patterns are made in the host and need no SDRAM and no LTDC
+layer: a camera that sees them right has shown the link and the panel good, and
+whatever is then wrong with a picture is on the framebuffer's side. Upstream
+stm32f4xx-hal's `f469disco-lcd-test` does the same.
+
+Seen on 2026-12-21, rectified: the colour bars are eight bars of about 60 panel px
+across the 480-px axis, **white, yellow, cyan, green, magenta, red, blue, black** —
+the order the framebuffer's own bars card showed, so the link's colour mapping and the
+panel's agree with the LTDC path. The BER pattern is eight bands of four levels — black,
+white and the two greys of the alternating-bit words — twice. With the generator off,
+the layer shows again.
+
+## What the camera can and cannot say
+
+- **Can:** order and ratio within one photograph — is the grey axis monotonic, are the
+  bars in order, is a ramp pure, where a tick lands, how far a card is from its render;
+  whether a code decodes; how much of a stream arrived and what a recording holds.
+- **Cannot:** absolute luminance, colour, gamut, response time; anything at the panel's
+  pixel pitch; anything through the bench light's reflection (the top edge of the panel
+  in most photographs).
+- **Not proven here:** that a card looks right to an eye. The camera measures.
+
+## Not done
+
+- The fork's own runner on the reviewed crate (`nt35510`'s sample under this BSP).
+- Anything about the panel at its pixel pitch, or an absolute colour or luminance.
