@@ -69,7 +69,7 @@ pub use panel::{BoardHint, LcdController};
 pub use dsi::DsiHostAdapter;
 
 #[cfg(feature = "display")]
-pub use framebuffer::FramebufferView;
+pub use framebuffer::{FramebufferView, Rgb888View};
 
 #[cfg(feature = "display")]
 pub use sdram::{SdramCtrl, SDRAM_SIZE_BYTES};

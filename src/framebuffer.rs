@@ -2,7 +2,7 @@
 
 use embedded_graphics::{draw_target::DrawTarget, prelude::*, primitives::Rectangle};
 
-use crate::display::{Argb8888, DisplayFormat, DisplayInitError};
+use crate::display::{Argb8888, DisplayFormat, DisplayInitError, Rgb565};
 
 pub(crate) fn framebuffer_from_bytes<F: DisplayFormat>(
     bytes: &'static mut [u8],
@@ -155,5 +155,41 @@ impl<F: DisplayFormat> DrawTarget for FramebufferView<'_, F> {
 impl<F: DisplayFormat> OriginDimensions for FramebufferView<'_, F> {
     fn size(&self) -> Size {
         Size::new(self.width as u32, self.height as u32)
+    }
+}
+
+/// An RGB888 view of an RGB565 framebuffer: what is drawn in 24-bit colour is
+/// written to the panel as 16-bit, each channel cut to what the panel keeps.
+/// For code that draws in [`embedded_graphics::pixelcolor::Rgb888`] — the screens of the tests, the measuring
+/// cards — and should show the same on either format.
+pub struct Rgb888View<'a, 'b>(&'b mut FramebufferView<'a, Rgb565>);
+
+impl OriginDimensions for Rgb888View<'_, '_> {
+    fn size(&self) -> Size {
+        self.0.size()
+    }
+}
+
+impl DrawTarget for Rgb888View<'_, '_> {
+    type Color = embedded_graphics::pixelcolor::Rgb888;
+    type Error = core::convert::Infallible;
+
+    fn draw_iter<I>(&mut self, pixels: I) -> Result<(), Self::Error>
+    where
+        I: IntoIterator<Item = Pixel<Self::Color>>,
+    {
+        self.0.draw_iter(pixels.into_iter().map(|Pixel(p, c)| {
+            Pixel(
+                p,
+                embedded_graphics::pixelcolor::Rgb565::new(c.r() >> 3, c.g() >> 2, c.b() >> 3),
+            )
+        }))
+    }
+}
+
+impl<'a> FramebufferView<'a, Rgb565> {
+    /// Draws into this RGB565 framebuffer in RGB888.
+    pub fn as_rgb888(&mut self) -> Rgb888View<'a, '_> {
+        Rgb888View(self)
     }
 }
