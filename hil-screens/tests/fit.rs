@@ -32,6 +32,7 @@ fn list(n: usize) -> Vec<(&'static str, bool)> {
 fn every_screen_of_the_suites_fits_the_panel() {
     let mut p = panel();
     suite::visual_round_intro(&mut *p);
+    suite::pattern(&mut *p, suite::Pattern::ColourBars);
     for i in 0..suite::QUESTIONS.len() {
         suite::pattern(&mut *p, suite::QUESTIONS[i].pattern);
         suite::ask_question(&mut *p, i);

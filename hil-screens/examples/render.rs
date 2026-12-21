@@ -46,6 +46,10 @@ fn main() {
     }
 
     let mut p = PanelSink::new();
+    suite::pattern(&mut p, suite::Pattern::ColourBars);
+    show("02b-colour-bars", &p);
+
+    let mut p = PanelSink::new();
     suite::pattern_verdict(&mut p, "Display Solid Red");
     show("03-pattern-verdict", &p);
 

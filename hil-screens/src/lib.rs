@@ -322,6 +322,16 @@ pub fn headline<D: DrawTarget<Color = Rgb888>>(
     text_centered(fb, TITLE, content, at, color);
 }
 
+/// A line of body text, its top edge at `at`, in `color`: a reading, a value.
+pub fn line<D: DrawTarget<Color = Rgb888>>(
+    fb: &mut D,
+    content: impl Content,
+    at: Point,
+    color: Rgb888,
+) {
+    text(fb, BODY, content, at, color);
+}
+
 /// A line of body text centred on `at`, in `color`.
 pub fn centred<D: DrawTarget<Color = Rgb888>>(
     fb: &mut D,

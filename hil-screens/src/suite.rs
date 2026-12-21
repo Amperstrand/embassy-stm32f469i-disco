@@ -8,8 +8,8 @@
 //! [`HEADING`].
 
 use super::{
-    ask, caption, centred, colors, headline, prompt, question, results, ring, summary, tap_target,
-    value, Results, HEIGHT, MARGIN, WIDTH,
+    ask, caption, centred, colors, fill, headline, prompt, question, results, ring, summary,
+    tap_target, value, Results, HEIGHT, MARGIN, WIDTH,
 };
 use embedded_graphics::{
     draw_target::DrawTarget,
@@ -32,6 +32,8 @@ pub enum Pattern {
     GreyRamp,
     /// Lines of text and two borders.
     TextAndBorders,
+    /// Eight vertical bars: white, yellow, cyan, green, magenta, red, blue, black.
+    ColourBars,
 }
 
 /// One question of `test_visual_interactive`: what is shown, what is asked, and
@@ -160,6 +162,30 @@ pub fn pattern<D: DrawTarget<Color = Rgb888>>(fb: &mut D, p: Pattern) {
             centred(fb, "LEFT", Point::new(48, 440), colors::WARN);
             centred(fb, "RIGHT", Point::new(WIDTH - 48, 440), colors::WARN);
             centred(fb, "BOTTOM", Point::new(c, 640), colors::WARN);
+        }
+        Pattern::ColourBars => {
+            let [a, b, c, d, e, f, g, h] = [
+                colors::WHITE,
+                colors::WARN,
+                colors::AQUA,
+                colors::GREEN,
+                Rgb888::new(0xFF, 0x00, 0xFF),
+                colors::RED,
+                colors::BLUE,
+                colors::BLACK,
+            ];
+            for (i, color) in [a, b, c, d, e, f, g, h].into_iter().enumerate() {
+                let x0 = i as i32 * WIDTH / 8;
+                let x1 = (i as i32 + 1) * WIDTH / 8;
+                fill(
+                    fb,
+                    Rectangle::new(
+                        Point::new(x0, 0),
+                        Size::new((x1 - x0) as u32, HEIGHT as u32),
+                    ),
+                    color,
+                );
+            }
         }
     }
 }
