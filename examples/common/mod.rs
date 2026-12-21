@@ -117,3 +117,7 @@ pub fn distance(a: (i32, i32), b: (i32, i32)) -> i32 {
     }
     x
 }
+
+pub mod bench;
+
+pub mod qr_matrices;
