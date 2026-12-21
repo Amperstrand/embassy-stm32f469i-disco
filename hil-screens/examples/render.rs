@@ -90,5 +90,11 @@ fn main() {
     suite::outcome(&mut p, 6, 8, &list[..8]);
     show("10-outcome", &p);
 
+    let mut panel = hil_screens::sink::PanelSink::new();
+    for name in hil_screens::bench::CARDS {
+        hil_screens::bench::draw(&mut panel, name);
+        show(&format!("bench-{name}"), &panel);
+    }
+
     println!("{shown} screens");
 }
