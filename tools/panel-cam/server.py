@@ -42,6 +42,7 @@ class Frames:
         self.crop = None  # None: the whole frame; else [x, y, w, h] in video pixels
         self.native = False  # the phone's BarcodeDetector instead of jsQR
         self.mark = ''  # a name the page writes into its decode log when it changes
+        self.px = 400  # the long side of the crop the page gives jsQR
         self.exp = None  # None: say nothing; a number or null: exposure time set or auto
         self.iso = None
         self.event = threading.Event()
@@ -92,7 +93,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif path == "/cmd":
             self._send(200, json.dumps({"want": FRAMES.want, "kind": FRAMES.kind, "torch": FRAMES.torch,
                                         "decode": FRAMES.decode, "record": FRAMES.record, "zoom": FRAMES.zoom, "ev": FRAMES.ev, "exp": FRAMES.exp, "iso": FRAMES.iso,
-                                        "crop": FRAMES.crop, "native": FRAMES.native, "mark": FRAMES.mark}).encode())
+                                        "crop": FRAMES.crop, "native": FRAMES.native, "mark": FRAMES.mark, "px": FRAMES.px}).encode())
         else:
             self._send(404, b'{"error": "not here"}')
 
@@ -130,6 +131,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 FRAMES.crop = [float(v) for v in query["crop"][0].split(",")] if query["crop"][0] else None
             if "native" in query:
                 FRAMES.native = query["native"][0] == "on"
+            if "px" in query:
+                FRAMES.px = float(query["px"][0])
             if "mark" in query:
                 FRAMES.mark = query["mark"][0]
             if "decode" in query:
@@ -146,7 +149,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if "iso" in query:
                 q = query["iso"][0]
                 FRAMES.iso = None if q == "auto" else float(q)
-            return self._send(200, json.dumps({"decode": FRAMES.decode, "record": FRAMES.record, "zoom": FRAMES.zoom, "ev": FRAMES.ev, "crop": FRAMES.crop, "native": FRAMES.native, "mark": FRAMES.mark}).encode())
+            return self._send(200, json.dumps({"decode": FRAMES.decode, "record": FRAMES.record, "zoom": FRAMES.zoom, "ev": FRAMES.ev, "crop": FRAMES.crop, "native": FRAMES.native, "mark": FRAMES.mark, "px": FRAMES.px}).encode())
         if url.path == "/decodes":
             body = self.rfile.read(length)
             try:
