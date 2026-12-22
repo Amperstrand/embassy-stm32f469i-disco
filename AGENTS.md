@@ -309,6 +309,25 @@ echo example was paired with a script that waits for a test firmware's
 
 Not run: anything a person must judge with eyes or a finger (#40).
 
+### Test Date: 2026-12-21 (the unattended evening) — the camera bench
+
+Nobody at the panel; an S20 on the `f469-specter-film` seat with a page in its
+Chrome, every session under a signed hold (`panel-bench~est=…`, released by the
+wrapper). What the camera can and cannot say is in [`docs/panel-cam.md`](docs/panel-cam.md);
+every table of these runs is in
+[`docs/evidence/camera-bench-2026-12-21.md`](docs/evidence/camera-bench-2026-12-21.md).
+
+| What | Seen | firmware |
+|-------------|------|---------|
+| The fifteen measuring cards, RGB888 and RGB565 | white 143–152 as the camera sees it, nothing clipped; the grey axis and the three colour ramps monotonic; the eight bars in their drawn order; the outer one-pixel line on row 0 | `panel_bench`, `panel_bench_565` |
+| The DSI host's own patterns | eight bars in the standard order; the BER pattern's four levels; the layer again when off | `dsi_pattern` |
+| QR from photographs | v10 at 7 px and v13 at 6 px a module decoded as sent; v15 at 5, v20 at 4 and 3 not | `qr_static` |
+| A stream of forty v13 codes | swapped at the vertical blank, 78 of 80 codes seen at 8 a second and 91 of 160 at 16; drawn in place, 58 of 80 and 33 of 160 | `qr_stream` |
+| Draw-to-photon at the centre | LED change to half-luminance, mean 38 ms over 157 flips (a 27-fps camera) | `latency` |
+
+Not measured: the panel at its pixel pitch (the camera has 3.4 pixels to the panel's one);
+an absolute colour or luminance; the fork's runner on the reviewed crate.
+
 ### Test Date: 2026-03-26
 
 Testing performed by the **micronuts** firmware (Amperstrand/micronuts), which depends on this BSP for display, SDRAM, and touch initialization. The BSP's own test suite is built but not yet run independently on hardware.

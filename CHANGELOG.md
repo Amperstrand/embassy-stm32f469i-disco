@@ -12,6 +12,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The texts of the two licences the manifest names, `LICENSE-MIT` and
   `LICENSE-APACHE`: the package declared `MIT OR Apache-2.0` and shipped
   neither.
+- A camera bench (`docs/panel-cam.md`, `tools/panel-cam/`): a page for a phone's
+  Chrome that hands the host the camera's photographs, frames of its preview,
+  recordings and what it decodes; the host tools that calibrate the rig from
+  drawn screens, rectify, measure and report; the bench scripts, each run under a
+  signed hold. It exists because there is no photometer at the bench. With it, on
+  2026-12-21: the fifteen measuring cards measured in RGB888 and RGB565 (white
+  unclipped at 143–152, the grey axis monotonic, the three ramps monotonic, the
+  eight bars in their drawn order, the outer one-pixel line seen); the DSI host's
+  own colour bars and BER pattern on the panel; QR codes decoded from photographs
+  at 6 and 7 px a module and not at 5, 4 or 3; a stream of forty v13 codes at six
+  rates, decoded by the page and held by a recording, frame by frame.
+- `DisplayCtrl::back_buffer` and `swap_buffers`: a second buffer the size of the
+  panel from the SDRAM behind the first, and a swap that points the LTDC layer at
+  it with a reload at the next vertical blank. Drawn in place, a stream of QR codes
+  at sixteen a second showed the camera a torn frame three times in four; swapped,
+  at most one frame in three — the rest being the panel's own scan, which no buffer
+  prevents. Eight codes a second is the practical ceiling for a 30-fps camera.
+- `FramebufferView::as_rgb888` (`Rgb888View`): RGB888 drawing into an RGB565
+  framebuffer, so the screens draw the same in either format.
+- `hil-screens::bench`: the measuring cards (white, black, the primaries, a
+  sixteen-step grey ramp, three colour ramps, rulers, gratings at 2/4/8/16 px,
+  the outer and inset edge lines, an 8-px checkerboard, the bars and text, a
+  corner mark), rendered by the host like the screens and tested to fit the panel.
+- `hil-screens::qr`: the QR blit — whole pixels a module, a four-module quiet
+  zone, a row's neighbouring dark modules as one rectangle — tested on the host.
+  The BSP encodes nothing: the codes are the host's (`tools/panel-cam/qr-matrices.py`).
+- Examples: `white_card`, `panel_bench`, `panel_bench_565`, `dsi_pattern` (the DSI
+  host's own patterns: `DSI_VMCR` bits 16 and 20, which the metapac does not name),
+  `qr_static`, `qr_stream`, `led_probe`, `latency`. `latency.rs` measured
+  draw-to-photon at the panel's centre on 2026-12-21: LED change to half-luminance,
+  mean 38 ms over 157 flips with a 27-fps camera.
+- `docs/evidence/camera-bench-2026-12-21.md`: every table of the day's runs, from
+  the tools' output, and five images.
 
 ### Changed
 
