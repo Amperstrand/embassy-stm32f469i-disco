@@ -148,16 +148,32 @@ pub(crate) fn init_panel<'d, F: DisplayFormat>(
         LcdController::Otm8009a => {
             use otm8009a::{ColorMap, FrameRate, Mode, Otm8009AConfig};
 
+            // The panel is initialised in the LTDC orientation asked for: `Mode` picks
+            // MADCTR (the crate: "if config.mode == Mode::Portrait { 0 } else {
+            // OTM8009A_MADCTR_MODE_LANDSCAPE /* MX=1 MV=1 */ }") and CASET/PASET follow
+            // cols/rows, which this BSP already passes as the oriented width/height
+            // (portrait 480x800, landscape 800x480 — `orientation.width()`/`height()`
+            // elsewhere; here FB_WIDTH/FB_HEIGHT are the portrait panel's 480/800, so
+            // they must swap for landscape like the nt35510 branch's mode does).
+            let mode = match orientation {
+                DisplayOrientation::Portrait => Mode::Portrait,
+                DisplayOrientation::Landscape => Mode::Landscape,
+            };
+            let (cols, rows) = match orientation {
+                DisplayOrientation::Portrait => (FB_WIDTH, FB_HEIGHT),
+                DisplayOrientation::Landscape => (FB_HEIGHT, FB_WIDTH),
+            };
+
             BusyDelay.delay_ms(120);
             let mut panel = Otm8009A::new();
             let mut dsi_adapter = DsiHostAdapter::new(dsi);
             let mut delay = DelayMsAdapter;
             let config = Otm8009AConfig {
                 frame_rate: FrameRate::_60Hz,
-                mode: Mode::Landscape,
+                mode,
                 color_map: ColorMap::Rgb,
-                cols: FB_WIDTH,
-                rows: FB_HEIGHT,
+                cols,
+                rows,
             };
             panel
                 .init(&mut dsi_adapter, config, &mut delay)

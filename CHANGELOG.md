@@ -95,6 +95,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The OTM8009A branch of panel init ignored the `orientation` it was given:
+  it hardcoded `Mode::Landscape` with the portrait 480x800 `cols`/`rows`,
+  where the crate's own comments say portrait CASET ends at 0x1DF (479) and
+  landscape at 0x31F (799) — a landscape MADCTL with portrait GRAM bounds.
+  Untestable on this bench (the panel here is the NT35510; the OTM8009A is
+  the B01 case from stm32f4xx-hal#843), and compile-checked only. Found by
+  the datasheet audit, Part C.4.
 - `run_hil.sh` finds each USB example's port by the VID:PID its own descriptor
   names (`c0de:cafe` for the echo, `16c0:27dd` for the stress), waits for it to
   enumerate, and when nothing answers lists the host's ACM devices by name. It
