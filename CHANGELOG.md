@@ -74,6 +74,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a −67 floor. Not heard: the phone's speaker, which lies face-down and fires away
   from the board. Examples `mics` (the levels and a spectrum over RTT) and `mics_line`
   (the data line pulled, with and without the clock).
+- `pdm-cic` gains a second suite, `tests/wire.rs`: the decimator held against
+  the wire the IMP34DT05's datasheet describes — Table 6's two microphones
+  sharing one, the floating line, densities, saturation, the comb's null at
+  the sample rate, the gain — with the spectra measured by a real FFT
+  (`microfft`, a dev-dependency of `pdm-cic` now, real-only, one size asked
+  for) and every expected number first measured against an independent
+  implementation. What it found: the CIC's wrapping arithmetic holds through
+  real i32 wraps (the second integrator through six hundred of them, the
+  first comb's state through one, the output pinned at full scale
+  throughout); a tone at the sample rate is annihilated exactly, not folded;
+  the amplitude is the gain comment's to 0.24 per cent; the other microphone
+  on a shared wire is not attenuated but absent — its bits never enter the
+  decimator, 117 dB down in the heard microphone's own floor; and the path's
+  own noise ceiling is 49.5 dB under a first-order microphone model and 43 dB
+  under a clamped second-order one, below the part's 64 dB — the "a better
+  decimator" debt of `docs/microphones.md`, now with its number.
+
 ### Changed
 
 - The `heapless` dev-dependency moves 0.8 → 0.9 (0.9.4 in the lock — the only
@@ -126,7 +143,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   phase 3 the echo check 20/20 and the stress suite 600 packets — on the
   lock #43 refreshed. The run before the fix, same hold, failed phases 2
   and 3 on the guess.
-
 
 - The OTM8009A branch of panel init ignored the `orientation` it was given:
   it hardcoded `Mode::Landscape` with the portrait 480x800 `cols`/`rows`,

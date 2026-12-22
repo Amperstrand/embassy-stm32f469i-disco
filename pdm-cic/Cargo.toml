@@ -9,3 +9,8 @@ repository = "https://github.com/Amperstrand/embassy-stm32f469i-disco"
 homepage = "https://github.com/Amperstrand/embassy-stm32f469i-disco"
 
 [dependencies]
+
+[dev-dependencies]
+# The wire tests' spectra: a real FFT, not test-local math. Real-only, no_std,
+# and one size asked for — the block the tests take.
+microfft = { version = "0.6", default-features = false, features = ["size-4096"] }
