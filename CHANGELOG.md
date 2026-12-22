@@ -109,7 +109,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   interpolates help strings, so a literal `%` must be `%%`. Found by running
   `--help` over every bench tool after the ruff pass; the other nine tools
   were clean, and this was the only bare `%` in any help string.
->>>>>>> fc9974a (fix(tools): panelmeasure --help crashed on a bare % in an argparse help string)
 - `run_hil.sh` reads each example's ELF path from cargo's own message
   (`artifact_path`). It guessed `target/<target>/release/examples/…`, and a
   target-dir set anywhere else — `~/.cargo/config.toml` on the bench host
@@ -158,6 +157,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `test_clk48_hypothesis`), two baked a `--manifest-path` from another
   machine (`/home/ubuntu/src/embassy-stm32f469i-disco`), and two examples
   (`display_touch`, `display_touch_rgb565`) had no header at all.
+- AGENTS.md gains "Merged without a board run (audit/2026-12-22)": the
+  ledger of what the audit branch owes the next HIL window — a phase-2 RTT
+  pass over the `try_new`-converted display examples, the `heapless` 0.9
+  dev-dependency move heard once on the board, and the first GitHub run of
+  the new CI jobs.
 - `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
   names the reader; it had said `embassy-stm32 @ 84444a19` and
   `nt35510 0.1.0`.

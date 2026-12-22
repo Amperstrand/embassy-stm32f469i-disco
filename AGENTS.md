@@ -537,6 +537,32 @@ PR #5738 claimed `configure_endpoints()` setting SNAK on IN endpoints causes USB
 
 We concluded the claimed EPENA hang may be timing-dependent or caused by probe-rs artifacts. Our hardware does not reproduce it.
 
+## Merged without a board run (audit/2026-12-22)
+
+The `audit/2026-12-22` branch applies the BSP audit
+(`docs/research/2026-12-22-bsp-audit.md`, §"What to fix first"): text, CI
+and example hygiene. The camera is off the bench and no board was attached,
+so nothing in it was hardware-verified; everything below compiles, is
+lint-clean and host-tested, and is owed a board run at the next HIL window:
+
+- **Phase 2 (RTT) over the display examples**, after the `try_new`
+  conversion (`async_cdc_minimal`, `display_hybrid`, `display_touch`,
+  `display_touch_rgb565`, `hw_diag`, `test_display_interactive`,
+  `bringup/nt35510_register_probe`). Behavior is unchanged on the success
+  path; the constructors now take the fallible route and `expect` on error.
+- **The `heapless` dev-dependency move 0.8 → 0.9.4** (the only lock entry
+  that moved; nine RUSTSEC unsound advisories cleared). The `mics` and
+  `bringup/nt35510_register_probe` examples compile against 0.9 — the mics
+  examples' spectrum should be heard once on the board.
+- **The first GitHub Actions run of the new jobs** — `msrv`, `machete`,
+  `python` (ruff), `deny` and the `changelog.yml` workflow. Each was
+  validated locally on this host (cargo +1.94.0 check; cargo-deny 0.20.2,
+  all four checks ok; ruff 0.16.5 clean; the YAML parses), but the Actions
+  runners are their own environment.
+- **ruff's format check is deliberately not in CI yet**: 15 files would be
+  reformatted, which is a pass of its own and belongs to whoever next edits
+  those tools.
+
 ## Cross-Project Recurring Patterns
 
 Patterns that have recurred across Amperstrand STM32F469 projects. Each was independently rediscovered at least twice.
