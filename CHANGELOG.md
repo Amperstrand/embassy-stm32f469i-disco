@@ -102,6 +102,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Untestable on this bench (the panel here is the NT35510; the OTM8009A is
   the B01 case from stm32f4xx-hal#843), and compile-checked only. Found by
   the datasheet audit, Part C.4.
+- `reset_usb_phy`'s register-block citation said "RM0090 §30" — the wrong
+  manual: this chip's is RM0386, and its USB chapter is 35, "Universal
+  serial bus (USB OTG_FS/OTG_HS)". The address (0x5000_0000, AHB2) was
+  right. Part C.10.
+- The `sdram_init!` macro's pin comments labelled PG0/PG1 "Bank address"
+  and PG4/PG5 "Data" — the reverse of the board's pin truth (PG0/PG1 are
+  A10/A11, PG4/PG5 are BA0/BA1). The wiring was unaffected (embassy's
+  positional pin traits make the assignment compile-time correct); Part C.5.
 - `run_hil.sh` finds each USB example's port by the VID:PID its own descriptor
   names (`c0de:cafe` for the echo, `16c0:27dd` for the stress), waits for it to
   enumerate, and when nothing answers lists the host's ACM devices by name. It
