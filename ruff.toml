@@ -1,0 +1,13 @@
+# ruff for the bench's Python: tools/panel-cam, tools/hil, tests.
+# Run: ruff check tools/panel-cam tools/hil tests
+#
+# E501 and E702 are off on purpose: this repository's Python — like its prose —
+# speaks in long lines, and packs two short assignments on one line where that
+# reads better. The rules that find real defects (unused imports and variables,
+# unsorted imports, trailing whitespace, bugbear) are all on.
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = ["E501", "E702"]

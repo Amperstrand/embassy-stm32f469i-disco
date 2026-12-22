@@ -14,7 +14,6 @@ carry `AMP1-<seq>-` then data, and the host checks what the page decoded against
 """
 import argparse
 import json
-import os
 import random
 
 import qrcode
@@ -84,7 +83,8 @@ for seq in range(STREAM_CHUNKS):
 
 if a.payloads:
     # the same random stream, the same codes: what the host checks decodes against
-    import io, contextlib
+    import contextlib
+    import io
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         pass

@@ -9,7 +9,6 @@ pixels, with a module's margin; printed as x,y,w,h for `/control?crop=`. The rig
 must be the session's: a quad from another zoom puts the crop elsewhere (2026-12-21).
 """
 import argparse
-import json
 import os
 import sys
 

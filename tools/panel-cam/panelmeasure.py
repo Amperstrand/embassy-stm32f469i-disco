@@ -17,7 +17,6 @@ Only numpy and Pillow: no OpenCV on the bench host.
 """
 import argparse
 import json
-import math
 import sys
 
 import numpy as np
@@ -176,7 +175,7 @@ def homography(src, dst):
     """The 8 coefficients PIL wants to turn the quad `src` (in the photo) into the
     rectangle `dst` (in the panel): PIL maps output -> input."""
     m, b = [], []
-    for (x, y), (u, v) in zip(dst, src):
+    for (x, y), (u, v) in zip(dst, src, strict=False):
         m.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.append(u)
         m.append([0, 0, 0, x, y, 1, -v * x, -v * y]); b.append(v)
     return np.linalg.solve(np.array(m, dtype=float), np.array(b, dtype=float))

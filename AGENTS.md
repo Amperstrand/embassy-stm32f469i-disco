@@ -60,7 +60,7 @@ For CI: use `--json` to get machine-readable output. `--skip usb` avoids the USB
 
 ## CI
 
-GitHub Actions runs on push/PR: the library in 6 feature combos (`--lib`; the examples are compiled by the clippy job, at `--all-features`), `cargo fmt`, `cargo clippy -D warnings` (library and every example, twice: all-features, then again with `bringup`), `cargo doc` with `-D warnings`, and on the host the tests of `hil-screens` and `pdm-cic`. `cargo package` is gated off (`if: false`) pending the publishes its comment in ci.yml names. Zero warnings required.
+GitHub Actions runs on push/PR: the library in 6 feature combos (`--lib`; the examples are compiled by the clippy job, at `--all-features`), `cargo fmt`, `cargo clippy -D warnings` (library and every example, twice: all-features, then again with `bringup`), `cargo doc` with `-D warnings`, the host tests of `hil-screens` and `pdm-cic`, the library and the host crates built on the MSRV (1.94.0), `cargo-machete`, ruff over the bench's Python, and `cargo-deny` (advisories informational, bans/licenses/sources blocking). A second workflow, `changelog.yml`, enforces a CHANGELOG entry on every PR. `cargo package` is gated off (`if: false`) pending the publishes its comment in ci.yml names. Zero warnings required.
 
 ## Screens the tests show
 

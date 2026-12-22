@@ -79,7 +79,7 @@ def flat(rgb):
 
 def grey_ramp(rgb):
     out, clipped_rows = [], []
-    for i, code in enumerate(GREYS):
+    for i, _code in enumerate(GREYS):
         rows = rgb[i * 50 + 10:i * 50 + 40, 40:440]
         out.append(float(lum(rows).mean()))
         if clipped(rows) > 0.9:
@@ -89,7 +89,7 @@ def grey_ramp(rgb):
     visible = [float(d) for i, d in enumerate(diffs) if i not in clipped_rows and (i + 1) not in clipped_rows]
     # The camera's luminance against the code value, on the steps it does not clip: a power law's exponent.
     xs, ys = [], []
-    for i, (code, v) in enumerate(zip(GREYS, out)):
+    for i, (code, v) in enumerate(zip(GREYS, out, strict=False)):
         if code >= 68 and i not in clipped_rows:
             xs.append(np.log(code / 255.0)); ys.append(np.log(max(v, 1e-3) / out[-1]))
     gamma = float(np.polyfit(xs, ys, 1)[0]) if len(xs) > 2 else float("nan")
@@ -203,7 +203,7 @@ def bars(rgb):
             seen.append("white" if lum(m) > 0.5 * max(lumas) else "black")
         else:
             seen.append(min(("yellow", "aqua", "green", "magenta", "red", "blue"),
-                            key=lambda n: sum((a - b) ** 2 for a, b in zip(ch, CHROMA[n]))))
+                            key=lambda n: sum((a - b) ** 2 for a, b in zip(ch, CHROMA[n], strict=False))))
     return {"order": seen, "as_drawn": seen == list(BARS), "bars_clipped": sum(clipped(p) > 0.05 for p in patches),
             "chroma": [chroma(m) for m in med], "luma": [round(y, 1) for y in lumas]}
 
@@ -285,7 +285,7 @@ def markdown(r):
             v = r[f]["cards"].get(card)
             try:
                 cells.append(str(fn(v)) if v is not None else "—")
-            except (KeyError, TypeError, ValueError) as e:
+            except (KeyError, TypeError, ValueError):
                 cells.append("—")
         out.append("| %s | %s | %s |" % (card, label, " | ".join(cells)))
 

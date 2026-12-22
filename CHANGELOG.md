@@ -42,6 +42,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mean 38 ms over 157 flips with a 27-fps camera.
 - `docs/evidence/camera-bench-2026-12-21.md`: every table of the day's runs, from
   the tools' output, and five images.
+- CI: the MSRV job (the library and the host crates built on 1.94.0 —
+  `rust-version` was declared but never built on it; rp-hal's msrv job is the
+  pattern); `cargo-machete` for unused dependencies (esp-hal runs the same
+  action); `cargo-deny` with a `deny.toml` whose licence allow-list is the set
+  the dependency graph actually carries and whose one ignored advisory
+  (`bare-metal`, unmaintained through `cortex-m` — the pinned March-2026
+  embassy set carries it; only the next wave move clears it) says its reason;
+  ruff over the bench's Python with a `ruff.toml` (E501/E702 off: this
+  repository's Python, like its prose, speaks in long lines) — 24 findings
+  fixed with it (unused imports and variables, unsorted imports, trailing
+  whitespace, `zip(..., strict=False)` made explicit); and a `changelog.yml`
+  that enforces a CHANGELOG entry on every PR (dangoslen/changelog-enforcer,
+  as stm32f4xx-hal, stm32-rs and esp-hal run it) — the two commits this
+  changelog had missed are what it would have caught.
 
 - `mics`: the three IMP34DT05TR microphones, read as ST's board file wires them — SPI3
   in master receive, TIM4 halving a clock onto PD13, a second-order CIC to 19,531
@@ -58,6 +72,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (the data line pulled, with and without the clock).
 ### Changed
 
+- The `heapless` dev-dependency moves 0.8 → 0.9 (0.9.4 in the lock — the only
+  lock entry that moved). Nine RUSTSEC unsound advisories stand against 0.8.0
+  (`cargo deny check advisories`); 0.9.4 clears them all. It is a
+  dev-dependency only (the `mics` and `bringup/nt35510_register_probe`
+  examples), both of which compile against 0.9; not run on a board — the next
+  window owes it.
 - The PDM decimator is its own workspace member, `pdm-cic`, and its unit tests run on
   the host in CI (`cargo test -p pdm-cic`): pure logic with no hardware in it — in the
   library, where `test = false`, the tests would never compile (`7d7b2f8`, `94f2587`).

@@ -34,7 +34,8 @@ BUFFER_SIZE = HEADER_SIZE + (ENTRY_SIZE * MAX_TESTS) + 4  # + done
 
 def read_memory(chip: str, address: int, size: int) -> bytes:
     """Read `size` bytes from target memory via probe-rs."""
-    import tempfile, os
+    import os
+    import tempfile
     with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
         outfile = f.name
     cmd = [
@@ -100,7 +101,7 @@ def main():
     print(f"\n{'─'*60}")
     print(f"  SUMMARY: {pass_count}/{total} passed")
     if fail_count == 0 and complete:
-        print(f"  ALL TESTS PASSED")
+        print("  ALL TESTS PASSED")
     elif fail_count > 0:
         print(f"  {fail_count} TESTS FAILED")
     print(f"{'─'*60}\n")

@@ -143,6 +143,83 @@ jobs:
           RUSTDOCFLAGS: "-D warnings"
         run: cargo doc --target thumbv7em-none-eabihf --all-features --no-deps
 
+  msrv:
+    # The manifest declares rust-version = "1.94.0"; this builds the library
+    # and the host crates on exactly that, the way rp-hal's msrv job does.
+    # The lockfile resolves MSRV-clean (verified 2026-12-22): no
+    # CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS fallback needed.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust 1.94.0
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.94.0
+          targets: thumbv7em-none-eabihf
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Build the library on the MSRV
+        run: cargo build --target thumbv7em-none-eabihf --lib --all-features
+
+      - name: Build the host crates on the MSRV
+        run: cargo build -p hil-screens -p pdm-cic --features std --all-targets
+
+  machete:
+    # Unused dependencies; esp-hal runs the same action in its host-tests job.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for unused dependencies
+        uses: bnjbvr/cargo-machete@v0.9.2
+
+  python:
+    # ruff over the bench's Python, the ruff.toml at the root carrying this
+    # repo's choices (E501/E702 off — long lines are its voice).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ruff
+        run: pipx install ruff
+
+      - name: ruff check
+        run: ruff check tools/panel-cam tools/hil tests
+
+  deny:
+    # cargo-deny: the split is the cargo-deny-action README's own
+    # recommendation, so a newly published advisory does not suddenly block
+    # a merge; bans/licenses/sources do block. deny.toml names the licences
+    # the graph actually carries and the one ignored advisory, with its
+    # reason.
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        checks:
+          - advisories
+          - bans licenses sources
+    continue-on-error: ${{ matrix.checks == 'advisories' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check ${{ matrix.checks }}
+
   package:
     # Gated off pending #33: cargo package unconditionally requires every
     # dependency to have a version (git deps are rewritten to registry deps
