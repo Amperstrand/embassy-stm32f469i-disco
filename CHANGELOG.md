@@ -147,6 +147,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names the reader; it had said `embassy-stm32 @ 84444a19` and
   `nt35510 0.1.0`.
 
+### Deprecated
+
+- `DisplayCtrl::new` and `new_with_orientation`, inherent and on
+  `DisplayCtrlCtor`: the panicking constructors, for removal in 0.3. Every
+  example now uses `try_new(...).expect("display init")` — the form the
+  `Board::try_new` examples already used, and the only form the ecosystem
+  offers (embassy main's display entry, `DsiHost::start_panel`, returns
+  `Result` and has no panicking variant).
+
 ### Removed
 
 - `test-results/` (31 log files) and `tests/__pycache__/*.pyc` from git.

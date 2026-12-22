@@ -587,14 +587,15 @@ async fn main(_spawner: embassy_executor::Spawner) {
 
     // Display init
     defmt::info!("Display init...");
-    let mut display = DisplayCtrl::new(
+    let mut display = DisplayCtrl::try_new(
         framebuffer,
         p.LTDC,
         p.DSIHOST,
         p.PJ2,
         unsafe { p.PH7.clone_unchecked() },
         BoardHint::Auto,
-    );
+    )
+    .expect("display init");
     defmt::info!("Display init done");
     unsafe { tpass("Display Init") };
 

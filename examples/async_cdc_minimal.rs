@@ -53,14 +53,15 @@ async fn main(_spawner: Spawner) {
     let _sdram_ok = sdram.test_quick();
     let framebuffer = sdram.into_bytes();
 
-    let display = embassy_stm32f469i_disco::DisplayCtrl::new(
+    let display = embassy_stm32f469i_disco::DisplayCtrl::try_new(
         framebuffer,
         p.LTDC,
         p.DSIHOST,
         p.PJ2,
         p.PH7,
         embassy_stm32f469i_disco::BoardHint::Auto,
-    );
+    )
+    .expect("display init");
     let _ = display;
 
     embassy_stm32::interrupt::USART6.disable();

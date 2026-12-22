@@ -38,14 +38,15 @@ async fn main(_spawner: Spawner) {
     let framebuffer = sdram.into_bytes();
 
     info!("display_touch_rgb565: init display...");
-    let mut display = DisplayCtrl::<Rgb565>::new(
+    let mut display = DisplayCtrl::<Rgb565>::try_new(
         framebuffer,
         p.LTDC,
         p.DSIHOST,
         p.PJ2,
         p.PH7,
         BoardHint::ForceNt35510,
-    );
+    )
+    .expect("display init");
 
     info!("display_touch_rgb565: init framebuffer...");
     let mut fb = display.fb();
