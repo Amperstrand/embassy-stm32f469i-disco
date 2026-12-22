@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The texts of the two licences the manifest names, `LICENSE-MIT` and
+  `LICENSE-APACHE`: the package declared `MIT OR Apache-2.0` and shipped
+  neither.
 - A camera bench (`docs/panel-cam.md`, `tools/panel-cam/`): a page for a phone's
   Chrome that hands the host the camera's photographs, frames of its preview,
   recordings and what it decodes; the host tools that calibrate the rig from
@@ -56,8 +59,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a −67 floor. Not heard: the phone's speaker, which lies face-down and fires away
   from the board. Examples `mics` (the levels and a spectrum over RTT) and `mics_line`
   (the data line pulled, with and without the clock).
+
 ### Changed
- (`cargo update`;
+
+- Dependencies refreshed within their compatible ranges (`cargo update`;
   66 version changes, 157 → 151 packages, no source change). Of the direct
   dependencies: `embassy-time` 0.5.1 → 0.5.2, `embedded-test` 0.7.1 →
   0.7.3, `defmt` 1.0.1 → 1.2.0, `defmt-rtt` 1.1.0 → 1.3.1, `cortex-m`
