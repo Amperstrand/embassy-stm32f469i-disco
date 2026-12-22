@@ -112,6 +112,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names the reader; it had said `embassy-stm32 @ 84444a19` and
   `nt35510 0.1.0`.
 
+### Removed
+
+- `test-results/` (31 log files) and `tests/__pycache__/*.pyc` from git.
+  The logs are the pre-0.2.0 `test_*` examples' output — examples that no
+  longer exist — and nothing in the tree references the directory (grep
+  finds no mention). The `.pyc` rode along in a commit before
+  `__pycache__/` was ignored; a tracked file overrides the ignore. Both
+  stay on disk, now ignored like `hil-results/` and `tests/results/`,
+  where the current results live.
+
 ## [0.2.0] - 2026-05-08
 
 ### Added
