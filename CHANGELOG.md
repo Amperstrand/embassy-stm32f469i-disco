@@ -72,6 +72,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `run_hil.sh` finds each USB example's port by the VID:PID its own descriptor
+  names (`c0de:cafe` for the echo, `16c0:27dd` for the stress), waits for it to
+  enumerate, and when nothing answers lists the host's ACM devices by name. It
+  took the stress example's VID:PID for every example and fell back to
+  `/dev/ttyACM0` whenever that existed: on 2026-12-22 that was the camera
+  rig's phone, and the echo check of a working board failed 13 of 13 while
+  the stress test passed on the same board a minute later. With the fix, on
+  the board: echo 20 of 20, stress 600 packets.
+
 - `run_hil.sh` reads each example's ELF path from cargo's own message
   (`artifact_path`). It guessed `target/<target>/release/examples/…`, and a
   target-dir set anywhere else — `~/.cargo/config.toml` on the bench host

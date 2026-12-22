@@ -329,6 +329,34 @@ every table of these runs is in
 Not measured: the panel at its pixel pitch (the camera has 3.4 pixels to the panel's one);
 an absolute colour or luminance; the fork's runner on the reviewed crate.
 
+### Test Date: 2026-12-22 — the full battery on the stack of #50
+
+Nobody at the panel; one hold on `f469-specter-film` through `tools/hil/bench.py`,
+signed `embassy-stm32f469i-disco#50~est=45m~run_hil (all phases)`, released by the
+wrapper. Tree `94f2587` (#46 → #49 → #50). Reports
+`hil-results/report_20261222_091653.txt` (the battery) and
+`hil-results/report_20261222_164100.txt` (the USB phase, again).
+
+| Phase | Result | Tests | Notes |
+|-------------|--------|-------|-------|
+| **Phase 1: embedded-test (`on_target`, probe-rs)** | PASS | 26/26 | |
+| **Phase 2 (RTT)** `extensive_hw_test` | PASS | 22/22 | |
+| **Phase 2 (RTT)** `hw_diag` | PASS | 38/38 | |
+| **Phase 2 (RTT)** `board_blinky` | PASS | | |
+| **Phase 2 (RTT)** `test_visual_interactive` | SKIP | — | needs a person at the panel |
+| **Phase 3 (USB)** `async_cdc_minimal`, the echo check | PASS **on the second run** | 20/20 | the first run talked to the phone — see below |
+| **Phase 3 (USB)** `test_usb_cdc_stress` | PASS | 600 packets | |
+
+What the first run found in the harness: the USB phase chose `/dev/ttyACM0`
+because it existed, and on this bench that is the camera rig's phone (its adb
+interface, which answers `ERROR` to junk). The echo check failed 13 of 13
+against a working board while the stress test, whose VID:PID the search did
+match, passed on the same board. The runner now finds each example's port by
+the VID:PID its own descriptor names and names the host's ACM devices when
+nothing answers; the numbers quoted above are the second run's.
+
+Not run: anything a person must judge with eyes or a finger.
+
 ### Test Date: 2026-03-26
 
 Testing performed by the **micronuts** firmware (Amperstrand/micronuts), which depends on this BSP for display, SDRAM, and touch initialization. The BSP's own test suite is built but not yet run independently on hardware.
