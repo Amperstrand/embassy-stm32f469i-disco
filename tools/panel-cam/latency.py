@@ -89,7 +89,7 @@ def crossings(sig):
 
 lc, bc = crossings(L), crossings(B)
 deltas, unmatched = [], 0
-for t, d in lc:
+for t, _d in lc:
     # The LEDs are active-low (lit when the firmware's flag is false) and the band is white
     # when it is true: the two move opposite ways, so the way is not matched, only the order.
     nxt = [tb for tb, db in bc if tb > t - 0.02]
@@ -103,5 +103,5 @@ if len(deltas):
     print("LED change to the band at half its luminance: mean %.1f ms, median %.1f, min %.1f, max %.1f, sd %.1f (a frame is %.0f ms)" % (
         deltas.mean(), np.median(deltas), deltas.min(), deltas.max(), deltas.std(), 1000 * np.median(steps)))
     hist, edges = np.histogram(deltas, bins=np.arange(np.floor(deltas.min() / 17) * 17, deltas.max() + 34, 17))
-    print("histogram (from ms: count):", ", ".join("%.0f: %d" % (e, c) for e, c in zip(edges, hist) if c))
+    print("histogram (from ms: count):", ", ".join("%.0f: %d" % (e, c) for e, c in zip(edges, hist, strict=False) if c))
     print("the LEDs change before the band is drawn, so this is LED change to photon, the band's own draw included (its time is on the firmware's RTT log).")

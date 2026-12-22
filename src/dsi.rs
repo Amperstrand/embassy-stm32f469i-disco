@@ -362,7 +362,14 @@ impl<'a, 'd> DsiHostAdapter<'a, 'd> {
                         idx += 1;
                     }
                 }
-                if !gpsr.rcb() && (DSIHOST.isr1().read().0 & (1 << 24)) != 0 {
+                if !gpsr.rcb() && gpsr.prdfe() {
+                    // GPSR.RCB (§18.15.25): "set when a read command is issued and cleared
+                    // when the entire response is stored in the FIFO"; PRDFE: "Payload
+                    // read FIFO empty". Read done and FIFO drained: nothing more is coming,
+                    // so a short response ends here in a millisecond instead of spinning
+                    // out the timeout. The condition this replaces tested bit 24 of
+                    // DSI_ISR1 — reserved, "Bits 31:13 Reserved" (§18.15.42) — which reads
+                    // zero and never fired.
                     break;
                 }
                 block_for(Duration::from_millis(1));

@@ -12,14 +12,13 @@ import argparse
 import json
 import os
 import re
-import sys
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("dir")
 ap.add_argument("--payloads", default=os.path.join(os.environ.get("PANEL_CAM_OUT", "/tmp/panel-cam"), "qr-payloads.json"))
 a = ap.parse_args()
 payloads = {("AMP1-%04d-" % i): p for i, p in enumerate(json.load(open(a.payloads))["stream"])}
-data_chars = len(next(iter(payloads.values()))) 
+data_chars = len(next(iter(payloads.values())))
 
 rows = []
 for line in open(os.path.join(a.dir, "decodes.jsonl")):

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The texts of the two licences the manifest names, `LICENSE-MIT` and
   `LICENSE-APACHE`: the package declared `MIT OR Apache-2.0` and shipped
   neither.
+
 - A camera bench (`docs/panel-cam.md`, `tools/panel-cam/`): a page for a phone's
   Chrome that hands the host the camera's photographs, frames of its preview,
   recordings and what it decodes; the host tools that calibrate the rig from
@@ -45,6 +46,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mean 38 ms over 157 flips with a 27-fps camera.
 - `docs/evidence/camera-bench-2026-12-21.md`: every table of the day's runs, from
   the tools' output, and five images.
+- CI: the MSRV job (the library and the host crates built on 1.94.0 —
+  `rust-version` was declared but never built on it; rp-hal's msrv job is the
+  pattern); `cargo-machete` for unused dependencies (esp-hal runs the same
+  action); `cargo-deny` with a `deny.toml` whose licence allow-list is the set
+  the dependency graph actually carries and whose one ignored advisory
+  (`bare-metal`, unmaintained through `cortex-m` — the pinned March-2026
+  embassy set carries it; only the next wave move clears it) says its reason;
+  ruff over the bench's Python with a `ruff.toml` (E501/E702 off: this
+  repository's Python, like its prose, speaks in long lines) — 24 findings
+  fixed with it (unused imports and variables, unsorted imports, trailing
+  whitespace, `zip(..., strict=False)` made explicit); and a `changelog.yml`
+  that enforces a CHANGELOG entry on every PR (dangoslen/changelog-enforcer,
+  as stm32f4xx-hal, stm32-rs and esp-hal run it) — the two commits this
+  changelog had missed are what it would have caught.
 
 - `mics`: the three IMP34DT05TR microphones, read as ST's board file wires them — SPI3
   in master receive, TIM4 halving a clock onto PD13, a second-order CIC to 19,531
@@ -59,11 +74,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a −67 floor. Not heard: the phone's speaker, which lies face-down and fires away
   from the board. Examples `mics` (the levels and a spectrum over RTT) and `mics_line`
   (the data line pulled, with and without the clock).
-
 ### Changed
 
-- Dependencies refreshed within their compatible ranges (`cargo update`;
-  66 version changes, 157 → 151 packages, no source change). Of the direct
+- The `heapless` dev-dependency moves 0.8 → 0.9 (0.9.4 in the lock — the only
+  lock entry that moved). Nine RUSTSEC unsound advisories stand against 0.8.0
+  (`cargo deny check advisories`); 0.9.4 clears them all. It is a
+  dev-dependency only (the `mics` and `bringup/nt35510_register_probe`
+  examples), both of which compile against 0.9; not run on a board — the next
+  window owes it.
+- The PDM decimator is its own workspace member, `pdm-cic`, and its unit tests run on
+  the host in CI (`cargo test -p pdm-cic`): pure logic with no hardware in it — in the
+  library, where `test = false`, the tests would never compile (`7d7b2f8`, `94f2587`).
+- `cargo update` (66 version changes, 157 → 151 packages, no source change). Of the direct
   dependencies: `embassy-time` 0.5.1 → 0.5.2, `embedded-test` 0.7.1 →
   0.7.3, `defmt` 1.0.1 → 1.2.0, `defmt-rtt` 1.1.0 → 1.3.1, `cortex-m`
   0.7.7 → 0.7.10, `cortex-m-rt` 0.7.5 → 0.7.7, `heapless` 0.9.2 → 0.9.4;
@@ -105,11 +127,115 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lock #43 refreshed. The run before the fix, same hold, failed phases 2
   and 3 on the guess.
 
+
+- The OTM8009A branch of panel init ignored the `orientation` it was given:
+  it hardcoded `Mode::Landscape` with the portrait 480x800 `cols`/`rows`,
+  where the crate's own comments say portrait CASET ends at 0x1DF (479) and
+  landscape at 0x31F (799) — a landscape MADCTL with portrait GRAM bounds.
+  Untestable on this bench (the panel here is the NT35510; the OTM8009A is
+  the B01 case from stm32f4xx-hal#843), and compile-checked only. Found by
+  the datasheet audit, Part C.4.
+- `reset_usb_phy`'s register-block citation said "RM0090 §30" — the wrong
+  manual: this chip's is RM0386, and its USB chapter is 35, "Universal
+  serial bus (USB OTG_FS/OTG_HS)". The address (0x5000_0000, AHB2) was
+  right. Part C.10.
+- The `sdram_init!` macro's pin comments labelled PG0/PG1 "Bank address"
+  and PG4/PG5 "Data" — the reverse of the board's pin truth (PG0/PG1 are
+  A10/A11, PG4/PG5 are BA0/BA1). The wiring was unaffected (embassy's
+  positional pin traits make the assignment compile-time correct); Part C.5.
+- `run_hil.sh` finds each USB example's port by the VID:PID its own descriptor
+  names (`c0de:cafe` for the echo, `16c0:27dd` for the stress), waits for it to
+  enumerate, and when nothing answers lists the host's ACM devices by name. It
+  took the stress example's VID:PID for every example and fell back to
+  `/dev/ttyACM0` whenever that existed: on 2026-12-22 that was the camera
+  rig's phone, and the echo check of a working board failed 13 of 13 while
+  the stress test passed on the same board a minute later. With the fix, on
+  the board: echo 20 of 20, stress 600 packets.
+
+- `panelmeasure.py --help` crashed (`TypeError: %o format`) on a bare `%` in
+  an argparse help string ("92% of the frame's top brightness") — argparse
+  interpolates help strings, so a literal `%` must be `%%`. Found by running
+  `--help` over every bench tool after the ruff pass; the other nine tools
+  were clean, and this was the only bare `%` in any help string.
+- `run_hil.sh` reads each example's ELF path from cargo's own message
+  (`artifact_path`). It guessed `target/<target>/release/examples/…`, and a
+  target-dir set anywhere else — `~/.cargo/config.toml` on the bench host
+  sets one, as does `CARGO_TARGET_DIR` — failed the RTT and USB phases on
+  every suite with "No such file" while cargo had built it elsewhere.
+  Phase 1 was not affected: cargo's own runner knows its artifacts.
+- Phase 3's `async_cdc_minimal` suite takes an echo check
+  (`tests/usb_cdc_echo.py`). It ran `tests/usb_cdc_test.py`, which waits for
+  the `TEST` lines a test firmware prints; the example is an echo and prints
+  nothing by itself, so the suite could not pass. The echo check sends
+  packets of differing sizes and expects `ECHO:` plus the bytes back.
+- On the board (2026-12-21, headless, bench-wrapped): with a
+  `CARGO_TARGET_DIR` set away from the tree, the full battery — phase 1
+  26/26, phase 2 `extensive_hw_test` 22/22, `hw_diag` 38/38,
+  `board_blinky` 13 heartbeats, the interactive suite skipped by name,
+  phase 3 the echo check 20/20 and the stress suite 600 packets — on the
+  lock #43 refreshed. The run before the fix, same hold, failed phases 2
+  and 3 on the guess.
+
 ### Documentation
+
+- `docs/research/`: the two reports behind this branch, every claim quoted
+  from its source (the org's greatspectations practice): the 2026-12-21
+  display-testing survey whose plan the camera bench and the pattern examples
+  answer, and the 2026-12-22 BSP audit (CI, workspace layout, examples,
+  documentation accuracy, the `DsiPanel` question) whose corrections the doc
+  and CI commits of 2026-12-22 apply.
+- The accuracy sweep of 2026-12-22 (docs/research/2026-12-22-bsp-audit.md §d, each
+  correction with its source there): AGENTS.md's build/run lines, CI prose, phase table
+  and architecture map match the tree again (the map had listed 18 example files that
+  do not exist and omitted the 11 that do; the phase table said 10 RTT suites where
+  `RTT_TESTS` is 4); its pin table no longer double-books SDRAM pads as LTDC/DSI; the
+  embassy-stm32 0.6.0 date follows its changelog (2026-03-10); README's example table
+  gains the 11 examples it omitted, and both README and AGENTS say RGB888-by-default;
+  the mics module doc's clock paragraph says what its constants say (45 MHz, ÷18);
+  microphones.md's `Cic::SELECT` is `mics::SELECT`; PIN-CONSUMPTION's usage example
+  uses `Board::try_new` (it quoted pre-0.2.0 APIs); known-issues gains the
+  DCS-read-in-video-mode section panel-cam.md links to, and its async-BSP snippet
+  uses the current API.
+- Every example now opens with the same copy-pastable run line in a fenced
+  block (`cargo run --release --target thumbv7em-none-eabihf --example NAME`,
+  `--features bringup` on the bring-up ones, and the st-flash note on the
+  two USB examples, whose deployment the probe breaks). The old headers
+  carried more than an old convention: three named examples that do not
+  exist (`display_minimal`, `embassy_display_bsp_minimal`,
+  `test_clk48_hypothesis`), two baked a `--manifest-path` from another
+  machine (`/home/ubuntu/src/embassy-stm32f469i-disco`), and two examples
+  (`display_touch`, `display_touch_rgb565`) had no header at all.
+- AGENTS.md gains "Merged without a board run (audit/2026-12-22)": the
+  ledger of what the audit branch owes the next HIL window — a phase-2 RTT
+  pass over the `try_new`-converted display examples, the `heapless` 0.9
+  dev-dependency move heard once on the board, and the first GitHub run of
+  the new CI jobs.
+- `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
+  names the reader; it had said `embassy-stm32 @ 84444a19` and
+  `nt35510 0.1.0`.
 
 - `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
   names the reader; it had said `embassy-stm32 @ 84444a19` and
   `nt35510 0.1.0`.
+
+### Deprecated
+
+- `DisplayCtrl::new` and `new_with_orientation`, inherent and on
+  `DisplayCtrlCtor`: the panicking constructors, for removal in 0.3. Every
+  example now uses `try_new(...).expect("display init")` — the form the
+  `Board::try_new` examples already used, and the only form the ecosystem
+  offers (embassy main's display entry, `DsiHost::start_panel`, returns
+  `Result` and has no panicking variant).
+
+### Removed
+
+- `test-results/` (31 log files) and `tests/__pycache__/*.pyc` from git.
+  The logs are the pre-0.2.0 `test_*` examples' output — examples that no
+  longer exist — and nothing in the tree references the directory (grep
+  finds no mention). The `.pyc` rode along in a commit before
+  `__pycache__/` was ignored; a tracked file overrides the ignore. Both
+  stay on disk, now ignored like `hil-results/` and `tests/results/`,
+  where the current results live.
 
 ## [0.2.0] - 2026-05-08
 

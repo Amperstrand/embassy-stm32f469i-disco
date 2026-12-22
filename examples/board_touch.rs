@@ -1,10 +1,8 @@
 //! Poll touch controller and print coordinates using the Board API.
 //!
-//! Build:
-//!   cargo build --target thumbv7em-none-eabihf --example board_touch
-//!
-//! Flash:
-//!   probe-rs run --chip STM32F469NIHx --example board_touch
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --example board_touch
+//! ```
 
 #![no_std]
 #![no_main]

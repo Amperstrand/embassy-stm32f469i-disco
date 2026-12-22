@@ -1,4 +1,11 @@
 //! Minimal USB CDC echo example without defmt (production-safe).
+//!
+//! ```text
+//! cargo build --release --target thumbv7em-none-eabihf --example async_cdc_minimal
+//! ```
+//!
+//! Deployed with st-flash, not probe-rs (the probe breaks USB enumeration):
+//! the full command sequence is in AGENTS.md, "USB CDC Stress Test".
 #![no_main]
 #![no_std]
 
@@ -53,14 +60,15 @@ async fn main(_spawner: Spawner) {
     let _sdram_ok = sdram.test_quick();
     let framebuffer = sdram.into_bytes();
 
-    let display = embassy_stm32f469i_disco::DisplayCtrl::new(
+    let display = embassy_stm32f469i_disco::DisplayCtrl::try_new(
         framebuffer,
         p.LTDC,
         p.DSIHOST,
         p.PJ2,
         p.PH7,
         embassy_stm32f469i_disco::BoardHint::Auto,
-    );
+    )
+    .expect("display init");
     let _ = display;
 
     embassy_stm32::interrupt::USART6.disable();

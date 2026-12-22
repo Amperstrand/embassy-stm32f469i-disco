@@ -6,7 +6,7 @@ Board support package for the STM32F469I-Discovery development board, built on t
 
 ```bash
 cargo build --target thumbv7em-none-eabihf
-cargo build --target thumbv7em-none-eabihf --example display_blinky
+cargo build --target thumbv7em-none-eabihf --example board_blinky
 cargo build --target thumbv7em-none-eabihf --examples
 ```
 
@@ -15,7 +15,7 @@ cargo build --target thumbv7em-none-eabihf --examples
 Most examples require 180MHz PLL (for SDRAM/display). Use probe-rs:
 
 ```bash
-probe-rs run --chip STM32F469NIHx --example display_blinky
+probe-rs run --chip STM32F469NIHx --example board_display
 probe-rs run --chip STM32F469NIHx --example hw_diag
 ```
 
@@ -42,7 +42,7 @@ Bare `./run_hil.sh` is for when you physically hold the board outside the bench 
 | Phase | Method | Tests | Notes |
 |-------|--------|-------|-------|
 | 1 (hil) | `cargo test --test on_target` | 26 embedded-test | probe-rs, per-test device reset |
-| 2 (rtt) | probe-rs flash + RTT capture | 10 example suites | Builds + flashes each example |
+| 2 (rtt) | probe-rs flash + RTT capture | 4 example suites | `extensive_hw_test`, `hw_diag`, `board_blinky`, `test_visual_interactive` — `RTT_TESTS` in run_hil.sh |
 | 3 (usb) | st-flash + serial | 2 USB CDC suites | st-flash required, NOT probe-rs |
 
 ```bash
@@ -60,7 +60,7 @@ For CI: use `--json` to get machine-readable output. `--skip usb` avoids the USB
 
 ## CI
 
-GitHub Actions runs on push/PR: build library + all examples (6 feature combos), `cargo fmt`, `cargo clippy -D warnings` (including bringup examples), `cargo doc`, `cargo package`, and the host tests of `hil-screens`. Zero warnings required.
+GitHub Actions runs on push/PR: the library in 6 feature combos (`--lib`; the examples are compiled by the clippy job, at `--all-features`), `cargo fmt`, `cargo clippy -D warnings` (library and every example, twice: all-features, then again with `bringup`), `cargo doc` with `-D warnings`, the host tests of `hil-screens` and `pdm-cic`, the library and the host crates built on the MSRV (1.94.0), `cargo-machete`, ruff over the bench's Python, and `cargo-deny` (advisories informational, bans/licenses/sources blocking). A second workflow, `changelog.yml`, enforces a CHANGELOG entry on every PR. `cargo package` is gated off (`if: false`) pending the publishes its comment in ci.yml names. Zero warnings required.
 
 ## Screens the tests show
 
@@ -76,50 +76,55 @@ A touch test says what it measured — the target, the tap and the distance, in 
 
 ```
 src/
-├── lib.rs       — Exports: DisplayCtrl, FramebufferView, SdramCtrl, SdramCtrl, TouchCtrl,
-│                  BoardHint, LcdController, FB_HEIGHT, FB_WIDTH, SDRAM_SIZE_BYTES
-└── display.rs   — SdramCtrl (FMC + IS42S32400F-6BL), DisplayCtrl (DSI/LTDC/NT35510),
-                   BoardHint, LcdController, detect_panel()
+├── lib.rs        — Exports: config_180/168/180_i2s/usb_only, reset_usb_phy, send_with_zlp,
+│                   DisplayCtrl, DisplayCtrlCtor, DisplayFormat, DisplayOrientation,
+│                   Argb8888, Rgb565, FramebufferView, Rgb888View, DsiHostAdapter, SdramCtrl,
+│                   SDRAM_SIZE_BYTES, BoardHint, LcdController, TouchCtrl, TouchPoint,
+│                   TouchError, EdgeFilter, Board, Leds, UserButton, SdramRemainders,
+│                   BootTestResults, TestResult, mics
+├── board.rs      — Board::try_new: SDRAM, display, touch, LEDs, button, boot BIST
+├── bist.rs       — BootTestResults
+├── clock.rs      — the clock presets
+├── display.rs    — DisplayCtrl, DisplayFormat, back_buffer and swap_buffers
+├── dsi.rs        — DsiHostAdapter, configure_dsi_host (the DSI_VMCR pattern bits)
+├── framebuffer.rs — FramebufferView, Rgb888View, framebuffer_from_bytes
+├── ltdc.rs       — configure_ltdc, configure_ltdc_layer
+├── panel/        — detect_panel, init_panel, LcdController, BoardHint
+├── mics.rs       — the IMP34DT05 microphones (SPI3 master receive, TIM4 the clock)
+├── sdram.rs      — SdramCtrl, sdram_init!
+├── touch.rs      — TouchCtrl, EdgeFilter
+└── usb.rs        — reset_usb_phy, send_with_zlp, CdcAcmWriter
 
-examples/
-├── blink.rs                 — Basic LED blink
-├── display_blinky.rs        — Display init + color cycling
-├── hw_diag.rs               — On-screen hardware diagnostics (~38 tests, two-phase)
-│
-├── test_led.rs              — LED tests (16)
-├── test_gpio.rs             — GPIO tests (5)
-├── test_async_timer.rs      — Timer/Ticker/PWM tests (10)
-├── test_rng.rs              — Hardware RNG tests (3)
-├── test_adc.rs              — ADC internal channel tests (2)
-├── test_sdram.rs            — SDRAM fast tests (14)
-├── test_sdram_full.rs       — SDRAM exhaustive tests (13)
-├── test_display.rs          — Display/DSI/LTDC tests (15)
-├── test_touch.rs            — FT6X06 touch tests (6)
-├── test_uart.rs             — USART1 tests (4)
-├── test_dma.rs              — DMA2 M2M tests (5)
-├── test_usb.rs              — USB GPIO pin tests (3)
-├── test_usb_cdc.rs          — USB CDC connectivity tests (3, 84MHz PLL, serial output)
-├── test_usb_cdc_stress.rs   — USB CDC continuous echo (stress firmware)
-├── test_itm_swo.rs          — ITM/SWO + USB CDC coexistence (84MHz PLL, ITM debug output)
-├── test_sdram_soak.rs       — SDRAM continuous stress (soak firmware)
-└── test_usb_soak.rs         — GPIO soak test (continuous toggle)
+examples/         — 23 at the top level, 5 more behind --features bringup
+├── board_blinky.rs, board_display.rs, board_touch.rs            — the Board API
+├── display_hybrid.rs, display_touch.rs, display_touch_rgb565.rs — the DisplayCtrl API
+├── extensive_hw_test.rs (~39 tests, two-phase), hw_diag.rs (~38 tests) — the HIL suites
+├── test_display_interactive.rs, test_visual_interactive.rs      — interactive diagnostics
+├── async_cdc_minimal.rs, test_usb_cdc_stress.rs                 — USB CDC
+├── white_card.rs, panel_bench.rs, panel_bench_565.rs, dsi_pattern.rs,
+│   qr_static.rs, qr_stream.rs, latency.rs, led_probe.rs        — the camera bench's firmware
+├── panel_regs.rs                                                — panel registers read back over DSI
+├── mics.rs, mics_line.rs                                        — the microphones
+└── bringup/ (raw_dsi_bringup, raw_display_minimal, clk48_hypothesis,
+    nt35510_register_probe, sdram_raw) — historical bring-up, unsafe, behind a feature
 
 tests/
-├── usb_cdc_stress.py        — Host-side USB stress test (pyserial, 600 packets)
-├── usb_cdc_test.py          — Host-side USB CDC test monitor (pyserial, parses PASS/FAIL)
-├── usb_cdc_echo.py          — Echo check for async_cdc_minimal (sends, expects ECHO: + the bytes)
-└── results/                 — Stress test JSON results (gitignored)
+├── on_target.rs            — 26 embedded-test cases (probe-rs, per-test device reset)
+├── usb_cdc_stress.py       — Host-side USB stress test (pyserial, 600 packets)
+├── usb_cdc_test.py         — Host-side USB CDC test monitor (pyserial, parses PASS/FAIL)
+├── usb_cdc_echo.py         — Echo check for async_cdc_minimal (sends, expects ECHO: + the bytes)
+└── read_test_results.py    — reads on-device results back over probe-rs
 
-run_tests.sh                 — probe-rs based runner (all non-USB tests)
-run_usb_tests.sh             — st-flash based runner (USB CDC stress test)
-run_usb_cdc_test.sh          — st-flash based runner (USB CDC connectivity test)
-run_hil.sh                   — unified HIL runner (all phases, JSON output, CI-ready)
+Makefile, run_hil.sh   — the bench-wrapped HIL battery (make test-hil, test-hil-quick)
+run_tests.sh           — probe-rs based runner (all non-USB tests)
+run_usb_tests.sh       — st-flash based runner (USB CDC stress test)
+run_usb_cdc_test.sh    — st-flash based runner (USB CDC connectivity test)
 ```
 
 ## Hardware
 
 - MCU: STM32F469NIH6 (ARM Cortex-M4F, 180MHz)
-- Display: 480x800 RGB565 LCD via DSI/LTDC (NT35510 controller)
+- Display: 480x800 LCD via DSI/LTDC, RGB888 by default (RGB565 optional), NT35510 (or OTM8009A) controller
 - SDRAM: 16MB via FMC (IS42S32400F-6BL)
 - Touch: FT6X06 capacitive touch via I2C1 (PB8=SCL, PB9=SDA)
 - USB: OTG FS (PA11=DM, PA12=DP) — CDC-ACM
@@ -136,7 +141,7 @@ December's, is that repository's `docs/handbook/stack-pins.md`.
 
 | crate | resolved | why that one |
 |---|---|---|
-| `embassy-stm32` | 0.6.0 | the newest release (2026-03-20); it asks for `embassy-usb-synopsys-otg` 0.3.x and `embassy-usb-driver` 0.2.x |
+| `embassy-stm32` | 0.6.0 | the newest release (2026-03-10, its changelog); it asks for `embassy-usb-synopsys-otg` 0.3.x and `embassy-usb-driver` 0.2.x |
 | `embassy-usb` | 0.6.0 | the newest on that driver line. 0.7.0 (2026-12-07) needs a driver line the released HAL cannot build |
 | `embassy-usb-synopsys-otg` | 0.3.3 | |
 | `embassy-time` | 0.5.2 | |
@@ -532,6 +537,32 @@ PR #5738 claimed `configure_endpoints()` setting SNAK on IN endpoints causes USB
 
 We concluded the claimed EPENA hang may be timing-dependent or caused by probe-rs artifacts. Our hardware does not reproduce it.
 
+## Merged without a board run (audit/2026-12-22)
+
+The `audit/2026-12-22` branch applies the BSP audit
+(`docs/research/2026-12-22-bsp-audit.md`, §"What to fix first"): text, CI
+and example hygiene. The camera is off the bench and no board was attached,
+so nothing in it was hardware-verified; everything below compiles, is
+lint-clean and host-tested, and is owed a board run at the next HIL window:
+
+- **Phase 2 (RTT) over the display examples**, after the `try_new`
+  conversion (`async_cdc_minimal`, `display_hybrid`, `display_touch`,
+  `display_touch_rgb565`, `hw_diag`, `test_display_interactive`,
+  `bringup/nt35510_register_probe`). Behavior is unchanged on the success
+  path; the constructors now take the fallible route and `expect` on error.
+- **The `heapless` dev-dependency move 0.8 → 0.9.4** (the only lock entry
+  that moved; nine RUSTSEC unsound advisories cleared). The `mics` and
+  `bringup/nt35510_register_probe` examples compile against 0.9 — the mics
+  examples' spectrum should be heard once on the board.
+- **The first GitHub Actions run of the new jobs** — `msrv`, `machete`,
+  `python` (ruff), `deny` and the `changelog.yml` workflow. Each was
+  validated locally on this host (cargo +1.94.0 check; cargo-deny 0.20.2,
+  all four checks ok; ruff 0.16.5 clean; the YAML parses), but the Actions
+  runners are their own environment.
+- **ruff's format check is deliberately not in CI yet**: 15 files would be
+  reformatted, which is a pass of its own and belongs to whoever next edits
+  those tools.
+
 ## Cross-Project Recurring Patterns
 
 Patterns that have recurred across Amperstrand STM32F469 projects. Each was independently rediscovered at least twice.
@@ -616,8 +647,7 @@ Desktop simulator crashes on NVIDIA GPU setups with SDL2.
 | Peripheral | Pins | Notes |
 |------------|------|-------|
 | FMC/SDRAM | PD0,1,8,9,10,14,15, PE0,1,7,8,9,10,11,12,13,14,15, PF0,1,2,3,4,5,11,12,13,14,15, PG0,1,2,3,4,5, PH5,6,7,8,9,10,11,12,13,14,15, PI0,1,2,3,4,5,6,7 | Full 16MB SDRAM bus |
-| DSI | PA0,1,2,3,4,5,6,7, PH8,9,10,11,12, PI9,10,11,12 | 2-lane DSI |
-| LTDC | PC0,1,2,3,6,7,8,9,10, PA8,9,10, PH0,1,2,3,4, PI10,11,12 | LCD timing and data |
+| DSI | dedicated DSI pads (no GPIO) + PJ2 (TE) | 2-lane DSI. The LTDC RGB pins are unused on this board — the display is DSI-only; the two rows that stood here double-booked SDRAM pads (PH8-15, PI9-10, PC0-3). [PIN-CONSUMPTION.md](docs/PIN-CONSUMPTION.md) is the pin truth |
 | I2C1 (touch) | PB8 (SCL), PB9 (SDA) | FT6X06 touch controller |
 | LCD reset | PH7 | NT35510 panel reset |
 | USART1 (test) | PA9 (TX), PA10 (RX) | Test UART |

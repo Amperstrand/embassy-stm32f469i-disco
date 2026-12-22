@@ -1,17 +1,11 @@
 //! BSP DisplayCtrl test for STM32F469I-DISCO (portrait 480x800)
 //!
-//! Tests `DisplayCtrl::new()` BSP API with SDRAM framebuffer.
+//! Tests `DisplayCtrl::try_new()` BSP API with SDRAM framebuffer.
 //! Draws 4 color bands (red/green/blue/white) to verify display output.
 //!
-//! Build:
-//!   cargo build --release --target thumbv7em-none-eabihf \
-//!     --manifest-path /home/ubuntu/src/embassy-stm32f469i-disco/Cargo.toml \
-//!     --example display_hybrid
-//!
-//! Flash (RTT debug — USB will NOT work):
-//!   arm-none-eabi-objcopy -O binary target/thumbv7em-none-eabihf/release/display_hybrid /tmp/display_hybrid.bin
-//!   st-flash --connect-under-reset write /tmp/display_hybrid.bin 0x08000000
-//!   st-flash --connect-under-reset reset
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --example display_hybrid
+//! ```
 
 #![no_std]
 #![no_main]
@@ -59,15 +53,16 @@ async fn main(_spawner: Spawner) {
     // ── GPIO ──
     let mut led = Output::new(p.PG6, Level::High, Speed::Low);
 
-    let mut display = embassy_stm32f469i_disco::DisplayCtrl::new(
+    let mut display = embassy_stm32f469i_disco::DisplayCtrl::try_new(
         framebuffer,
         p.LTDC,
         p.DSIHOST,
         p.PJ2,
         p.PH7,
         embassy_stm32f469i_disco::BoardHint::ForceNt35510,
-    );
-    info!("display_hybrid: DisplayCtrl::new() complete");
+    )
+    .expect("display init");
+    info!("display_hybrid: DisplayCtrl::try_new() complete");
 
     let mut fb = display.fb();
     fb.clear(Rgb888::BLACK);

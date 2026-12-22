@@ -181,9 +181,12 @@ pub fn reset_usb_phy() {
     let otg_global = 0x5000_0000usize as *mut u32;
 
     // SAFETY: USB OTG FS register block at 0x5000_0000 is a fixed hardware
-    // address on STM32F469 (RM0090 §30). We access it before the embassy USB
-    // driver takes ownership, using volatile reads/writes for register-level
-    // reset sequencing. No aliasing — the driver hasn't been created yet.
+    // address on STM32F469 (RM0386, chapter 35, "Universal serial bus
+    // (USB OTG_FS/OTG_HS)"; the OTG_FS global register block sits in AHB2 at
+    // 0x5000_0000, GRSTCTL at offset 0x010, GCCFG at 0x038). We access it
+    // before the embassy USB driver takes ownership, using volatile
+    // reads/writes for register-level reset sequencing. No aliasing — the
+    // driver hasn't been created yet.
     unsafe {
         // GRSTCTL.AHBIDL (bit 31) — wait for AHB idle before reset
         let mut timeout = 100_000u32;

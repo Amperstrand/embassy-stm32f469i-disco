@@ -15,7 +15,9 @@
 //!   - B vs C: DCKCFGR2 write makes no difference (no-op on F469)
 //!   - A vs D: DCKCFGR2 cannot compensate for missing PLLSAI_P config
 //!
-//! Run: probe-rs run --chip STM32F469NIHx --example test_clk48_hypothesis
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --features bringup --example clk48_hypothesis
+//! ```
 
 #![no_std]
 #![no_main]

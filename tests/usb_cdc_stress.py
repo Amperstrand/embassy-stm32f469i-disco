@@ -22,7 +22,6 @@ Deploy firmware (DO NOT use probe-rs — it breaks USB enumeration):
 import argparse
 import json
 import os
-import struct
 import sys
 import time
 from datetime import datetime, timezone
@@ -66,7 +65,7 @@ def find_port():
 
 
 def run_stress(port, count, timeout, payload_size):
-    print(f"=== USB CDC Stress Test ===")
+    print("=== USB CDC Stress Test ===")
     print(f"Port: {port}")
     print(f"Echo count: {count}")
     print(f"Payload size: {payload_size} bytes")
@@ -225,7 +224,7 @@ def run_stress(port, count, timeout, payload_size):
     timings = sorted(results["timings_ms"])
 
     print()
-    print(f"=== RESULTS ===")
+    print("=== RESULTS ===")
     print(f"Total sent:     {results['total_sent']}")
     print(f"Successes:      {results['successes']}")
     print(f"Failures:       {results['failures']}")
@@ -243,7 +242,7 @@ def run_stress(port, count, timeout, payload_size):
             print(f"Timing (max):    {timings[-1]:.2f}ms")
 
     if results["errors"]:
-        print(f"\nFirst 10 errors:")
+        print("\nFirst 10 errors:")
         for e in results["errors"][:10]:
             print(f"  - {e}")
 

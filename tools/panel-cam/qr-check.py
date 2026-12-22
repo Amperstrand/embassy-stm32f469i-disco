@@ -12,7 +12,6 @@ import argparse
 import glob
 import json
 import os
-import sys
 import time
 
 import numpy as np
@@ -32,7 +31,7 @@ for photo in sorted(glob.glob(os.path.join(a.dir, "*qr_*.jpg"))):
     im = Image.open(photo).convert("RGB")
     expected = [p for p in payloads if p.startswith("AMP-STATIC-" + name.upper().replace("STATIC_", ""))]
     cells = []
-    for label, size in (("the photograph", None), ("1920", 1920), ("640", 640)):
+    for _label, size in (("the photograph", None), ("1920", 1920), ("640", 640)):
         if size:
             k = size / max(im.size)
             frame = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)

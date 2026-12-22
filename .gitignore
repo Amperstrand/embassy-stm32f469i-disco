@@ -1,6 +1,7 @@
 target/
 tests/results/
 hil-results/
+test-results/
 
 # agent-loop / QA artifacts
 .sisyphus/

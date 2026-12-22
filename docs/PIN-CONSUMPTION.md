@@ -2,7 +2,7 @@
 
 ## Overview
 
-The STM32F469I-DISCO development board routes many GPIO pins to the on-board 16MB SDRAM memory. This consumes approximately 50 pins across six GPIO ports (C, D, E, F, G, H, I), leaving limited pins available for other peripherals.
+The STM32F469I-DISCO development board routes many GPIO pins to the on-board 16MB SDRAM memory. This consumes 52 pins across seven GPIO ports (C, D, E, F, G, H, I) — the count of the summary table at the foot of this document — leaving limited pins available for other peripherals.
 
 Understanding which pins are consumed and which remain available is critical when designing applications that need to use additional peripherals like SDIO, touch input, or custom GPIO functions.
 
@@ -245,43 +245,24 @@ Nothing on this board conflicts! The BSP design ensures all on-board peripherals
 ## Usage Example (Embassy)
 
 ```rust
-use embassy_stm32::Config;
-use embassy_stm469i_disco::{DisplayCtrl, SdramCtrl, TouchCtrl, BoardHint};
+use embassy_stm32f469i_disco::{Board, BoardHint};
+use embedded_graphics::pixelcolor::Rgb888;
 
-// 180MHz config required for SDRAM/display
-let mut config = Config::default();
-config.rcc.hse = Some(Hse { freq: hz(8_000_000), mode: HseMode::Oscillator });
-config.rcc.pll_src = PllSource::HSE;
-config.rcc.pll = Some(Pll { 
-    prediv: PllPreDiv::DIV8, 
-    mul: PllMul::MUL360, 
-    divp: Some(PllPDiv::DIV2), 
-    divq: Some(PllQDiv::DIV7), 
-    divr: Some(PllRDiv::DIV6) 
-});
-config.rcc.pllsai = Some(Pll { 
-    prediv: PllPreDiv::DIV8, 
-    mul: PllMul::MUL384, 
-    divr: Some(PllRDiv::DIV7) 
-});
-config.rcc.sys = Sysclk::PLL1_P;
+// 180MHz preset: SDRAM, display, USB and touch all at once
+let p = embassy_stm32::init(embassy_stm32f469i_disco::config_180());
+let mut board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
 
-let p = embassy_stm32::init(config);
+// Access display framebuffer
+let mut fb = board.display.fb();
+fb.clear(Rgb888::BLACK);
 
-// Initialize SDRAM
-let sdram = SdramCtrl::new(&mut unsafe { embassy_stm32::Peripherals::steal() }, 180_000_000);
+// Poll touch (I2C1 on PB8/PB9)
+if let Ok(Some(point)) = board.touch.get_touch() {
+    // point.x (0..479), point.y (0..799)
+}
 
-// Initialize display (uses PH7 for LCD reset)
-let mut display = DisplayCtrl::new(&sdram, unsafe { p.PH7.clone_unchecked() }, BoardHint::Auto);
-let mut fb = display.fb();
-fb.clear(Rgb565::BLACK);
-
-// Touch uses I2C1 on PB8/PB9
-let mut i2c = embassy_stm32::i2c::I2c::new_blocking(
-    p.I2C1, p.PB8, p.PB9,
-    embassy_stm32::i2c::Config::default(),
-);
-let touch = TouchCtrl::new();
+// Free pins after SDRAM bring-up (e.g. USART6 for a QR scanner)
+let _tx = board.sdram_remainders.usart6_tx;
 ```
 
 ## Pin Summary

@@ -17,7 +17,6 @@ Only numpy and Pillow: no OpenCV on the bench host.
 """
 import argparse
 import json
-import math
 import sys
 
 import numpy as np
@@ -176,7 +175,7 @@ def homography(src, dst):
     """The 8 coefficients PIL wants to turn the quad `src` (in the photo) into the
     rectangle `dst` (in the panel): PIL maps output -> input."""
     m, b = [], []
-    for (x, y), (u, v) in zip(dst, src):
+    for (x, y), (u, v) in zip(dst, src, strict=False):
         m.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.append(u)
         m.append([0, 0, 0, x, y, 1, -v * x, -v * y]); b.append(v)
     return np.linalg.solve(np.array(m, dtype=float), np.array(b, dtype=float))
@@ -286,7 +285,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["find", "calibrate", "rectify", "compare"])
     ap.add_argument("photo")
-    ap.add_argument("--threshold", type=float, help="on the brightest channel (default: 92% of the frame's top brightness)")
+    ap.add_argument("--threshold", type=float, help="on the brightest channel (default: 92%% of the frame's top brightness)")
     ap.add_argument("--quad", help="calibrate: the rig file to write; else: the rig file to read")
     ap.add_argument("--out", help="rectify: where the upright panel goes (PNG)")
     ap.add_argument("--reference", help="the image the host meant to draw (PPM/PNG): turns the panel upright, and compares")

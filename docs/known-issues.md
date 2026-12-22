@@ -57,7 +57,7 @@ that a read can never move the picture *between* the read and the restart.
 
 ```rust
 // Async BSP
-let display = DisplayCtrl::new(&sdram, p.PH7, BoardHint::ForceNt35510);
+let mut board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
 
 // Sync BSP
 let display = DisplayCtrl::new(p.DSI, p.LTDC, &sdram, BoardHint::ForceNt35510);
@@ -102,7 +102,13 @@ See [USB-GUIDE.md](USB-GUIDE.md) for full USB CDC setup instructions.
 
 **Status:** Not tested on this board.
 
-The `sdio_raw_test` example exists but has not been verified on hardware. SDIO is out of scope for the primary wallet use case.
+The `sdio_raw_test` example that this section once named does not exist in this tree (an AGENTS.md architecture map listed it; it never landed). SDIO is out of scope for the primary wallet use case.
+
+## DCS reads in video mode moved the panel's picture (fixed 2026-12-21)
+
+**Issue:** a DCS read issued while the DSI host streamed video mode moved the panel's picture. Found and fixed on 2026-12-21 by the bench scripts that became `tools/panel-cam` ("The tooling moved here from the bench scripts that found the DCS read fault on 2026-12-21" — [docs/panel-cam.md](panel-cam.md)); the safe-read analysis is §2 of the display research ([docs/research/2026-12-21-display-testing-ecosystems.md](research/2026-12-21-display-testing-ecosystems.md)).
+
+**Workaround:** reads belong at boot, before the video stream starts, or wrapped in stop-video → read → restart.
 
 ## Related Documentation
 

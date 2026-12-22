@@ -439,6 +439,10 @@ impl<'d> DisplayCtrl<'d> {
     /// Create a display controller in portrait orientation with ARGB8888 format.
     ///
     /// Panics on initialization failure. Use [`try_new()`](Self::try_new) for fallible init.
+    #[deprecated(
+        since = "0.3.0",
+        note = "use `try_new` — the panicking constructors are removed in 0.3"
+    )]
     pub fn new(
         framebuffer: &'static mut [u8],
         ltdc: Peri<'d, peripherals::LTDC>,
@@ -476,6 +480,10 @@ impl<'d> DisplayCtrl<'d> {
     /// Create a display controller with ARGB8888 format and the specified orientation.
     ///
     /// Panics on initialization failure. Use [`try_new_with_orientation()`](Self::try_new_with_orientation) for fallible init.
+    #[deprecated(
+        since = "0.3.0",
+        note = "use `try_new_with_orientation` — the panicking constructors are removed in 0.3"
+    )]
     pub fn new_with_orientation(
         framebuffer: &'static mut [u8],
         ltdc: Peri<'d, peripherals::LTDC>,
@@ -524,6 +532,10 @@ impl<'d> DisplayCtrl<'d> {
 /// Allows abstracting over [`Argb8888`] and [`Rgb565`] formats when calling constructors.
 pub trait DisplayCtrlCtor<'d>: Sized {
     /// Create a display controller in portrait orientation. Panics on failure.
+    #[deprecated(
+        since = "0.3.0",
+        note = "use `try_new` — the panicking constructors are removed in 0.3"
+    )]
     fn new(
         framebuffer: &'static mut [u8],
         ltdc: Peri<'d, peripherals::LTDC>,
@@ -544,6 +556,10 @@ pub trait DisplayCtrlCtor<'d>: Sized {
     ) -> Result<Self, DisplayInitError>;
 
     /// Create a display controller with the specified orientation. Panics on failure.
+    #[deprecated(
+        since = "0.3.0",
+        note = "use `try_new_with_orientation` — the panicking constructors are removed in 0.3"
+    )]
     fn new_with_orientation(
         framebuffer: &'static mut [u8],
         ltdc: Peri<'d, peripherals::LTDC>,

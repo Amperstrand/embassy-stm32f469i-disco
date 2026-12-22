@@ -6,13 +6,13 @@
 //! Phase 4: Swipe lines (drag finger between two markers)
 //! Phase 5: Random dot chase (10 rounds, measures accuracy)
 //!
-//! Deploy:
-//!   cargo build --release --target thumbv7em-none-eabihf --example test_display_interactive --features defmt
-//!   arm-none-eabi-objcopy -O binary target/.../test_display_interactive test.bin
-//!   st-flash --connect-under-reset write test.bin 0x08000000
-//!   st-flash --connect-under-reset reset
-//!   sleep 15
-//!   python3 -c "import serial,time;s=serial.Serial('/dev/ttyACM1',115200,timeout=120);..."
+//! Deployed with st-flash, not probe-rs (the probe breaks the USB serial
+//! this example reads its log from): the command sequence is in AGENTS.md,
+//! "USB CDC Stress Test".
+//!
+//! ```text
+//! cargo build --release --target thumbv7em-none-eabihf --example test_display_interactive
+//! ```
 
 #![no_std]
 #![no_main]
@@ -91,14 +91,15 @@ async fn main(spawner: Spawner) {
 
     let sdram = embassy_stm32f469i_disco::sdram_init!(p);
     let framebuffer = sdram.into_bytes();
-    let mut display = DisplayCtrl::new(
+    let mut display = DisplayCtrl::try_new(
         framebuffer,
         p.LTDC,
         p.DSIHOST,
         p.PJ2,
         p.PH7,
         BoardHint::ForceNt35510,
-    );
+    )
+    .expect("display init");
     let mut fb = display.fb();
     let i2c = i2c::I2c::new_blocking(p.I2C1, p.PB8, p.PB9, i2c::Config::default());
     let mut touch = TouchCtrl::new(i2c);

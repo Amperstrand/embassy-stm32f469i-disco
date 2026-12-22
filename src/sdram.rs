@@ -30,8 +30,8 @@ macro_rules! sdram_init {
         $crate::SdramCtrl::new(
             $p.FMC, // Address (A0–A11)
             $p.PF0, $p.PF1, $p.PF2, $p.PF3, $p.PF4, $p.PF5, $p.PF12, $p.PF13, $p.PF14, $p.PF15,
-            $p.PG0, $p.PG1, // Bank address (BA0, BA1)
-            $p.PG4, $p.PG5, // Data (D0–D31)
+            $p.PG0, $p.PG1, // A10, A11 (bank address is PG4/PG5 below)
+            $p.PG4, $p.PG5, // Bank address (BA0, BA1)
             $p.PD14, $p.PD15, $p.PD0, $p.PD1, $p.PE7, $p.PE8, $p.PE9, $p.PE10, $p.PE11, $p.PE12,
             $p.PE13, $p.PE14, $p.PE15, $p.PD8, $p.PD9, $p.PD10, $p.PH8, $p.PH9, $p.PH10, $p.PH11,
             $p.PH12, $p.PH13, $p.PH14, $p.PH15, $p.PI0, $p.PI1, $p.PI2, $p.PI3, $p.PI6, $p.PI7,

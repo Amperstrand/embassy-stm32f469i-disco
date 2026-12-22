@@ -1,4 +1,8 @@
 //! NT35510 panel hardware diagnostic: register reads, ID verification, DSI command tests.
+//!
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --features bringup --example nt35510_register_probe
+//! ```
 #![no_std]
 #![no_main]
 
@@ -483,14 +487,15 @@ async fn main(_spawner: Spawner) {
     let p = embassy_stm32::init(config_180());
     let sdram = embassy_stm32f469i_disco::sdram_init!(p);
     let framebuffer = sdram.into_bytes();
-    let mut display = DisplayCtrl::new(
+    let mut display = DisplayCtrl::try_new(
         framebuffer,
         p.LTDC,
         p.DSIHOST,
         p.PJ2,
         p.PH7,
         BoardHint::ForceNt35510,
-    );
+    )
+    .expect("display init");
 
     let mut tests = [
         TestLine {
