@@ -102,6 +102,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- `docs/research/`: the two reports behind this branch, every claim quoted
+  from its source (the org's greatspectations practice): the 2026-12-21
+  display-testing survey whose plan the camera bench and the pattern examples
+  answer, and the 2026-12-22 BSP audit (CI, workspace layout, examples,
+  documentation accuracy, the `DsiPanel` question) whose corrections the doc
+  and CI commits of 2026-12-22 apply.
 - `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
   names the reader; it had said `embassy-stm32 @ 84444a19` and
   `nt35510 0.1.0`.
