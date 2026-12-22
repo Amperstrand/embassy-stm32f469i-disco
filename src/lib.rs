@@ -66,6 +66,9 @@ pub use display::{
 pub use panel::{BoardHint, LcdController};
 
 #[cfg(feature = "display")]
+pub use dsi::DsiHostAdapter;
+
+#[cfg(feature = "display")]
 pub use framebuffer::FramebufferView;
 
 #[cfg(feature = "display")]

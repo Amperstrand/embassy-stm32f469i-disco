@@ -60,7 +60,17 @@ For CI: use `--json` to get machine-readable output. `--skip usb` avoids the USB
 
 ## CI
 
-GitHub Actions runs on push/PR: build library + all examples (6 feature combos), `cargo fmt`, `cargo clippy -D warnings` (including bringup examples), `cargo doc`, `cargo package`. Zero warnings required.
+GitHub Actions runs on push/PR: build library + all examples (6 feature combos), `cargo fmt`, `cargo clippy -D warnings` (including bringup examples), `cargo doc`, `cargo package`, and the host tests of `hil-screens`. Zero warnings required.
+
+## Screens the tests show
+
+`hil-screens/` draws every screen the interactive suites show — `test_visual_interactive`, and the prompts and lists of `extensive_hw_test` — words included. Each function draws one whole screen in one pass and never polls; an example draws once, then only waits (`examples/common/mod.rs`). It exists because a prompt cleared and redrawn inside a 50 ms polling loop flickered on the board on 2026-12-21, in text 1.5 mm tall.
+
+- Checked on the host, in CI: `cargo test -p hil-screens --features std` draws every screen into a target the size of the panel that fails on a pixel outside it (embedded-graphics' `MockDisplay` is 64×64). The X11 `helvB` fonts, through `u8g2-fonts`, are 12 px a character at 18 px: a body line is 36 characters.
+- Seen without a board: `cargo run -p hil-screens --features std --example render` writes each screen as a PPM under `hil-screens/target/screens/`.
+- Checked on the board, which is where it belongs: whether the panel shows them and the touch reads a finger, with `./run_hil.sh --phase rtt --interactive` (issue #40).
+
+A touch test says what it measured — the target, the tap and the distance, in the RTT log — and waits for the finger to lift before the next round. A person at the panel judges the visual round of `extensive_hw_test` (YES/NO over each pattern); before 2026-12-21 it passed those on a two-second timer.
 
 ## Architecture
 
