@@ -1,7 +1,15 @@
 //! DSI host register access and configuration helpers.
 //!
-//! DSI command-mode reads fail with BTA/PHY timing issues. Use
-//! [`crate::BoardHint::ForceNt35510`] to skip probe.
+//! Every value here is ST's, from the board file for this board (`32f469idiscovery-bsp`,
+//! `stm32469i_discovery_lcd.c`). The `lcd.c` line numbers are at commit `ec051de`, the
+//! revision embassy's own `dsi_bsp.rs` example cites; each value was checked against that
+//! example too on 2026-12-22.
+//!
+//! Reads answer on this board: `examples/panel_regs.rs` reads the panel's registers back.
+//! A read made
+//! with the picture up moved the picture on 2026-12-21, three bursts of five in four: PR #48
+//! (`fix/dsi-read-resync`) has the account, the evidence and the fix, which stops and starts
+//! the host around every read. [`crate::BoardHint::ForceNt35510`] skips the probe.
 
 use embassy_stm32::{dsihost, peripherals};
 use embassy_time::{block_for, Duration};
@@ -16,10 +24,16 @@ use crate::ltdc::{
     V_SYNC, V_SYNC_LANDSCAPE,
 };
 
+// "500 MHz / 8 = 62.5 MHz = 62500 kHz": the DSI PLL below, from the 8 MHz HSE (lcd.c:L224).
 const DSI_LANE_BYTE_CLK_KHZ: u32 = 62_500;
+// "LcdClk = 27429 kHz" (lcd.c:L183): PLLSAI's 384 MHz / 7 = 54.857 MHz, / 2 = 27.429 MHz
+// (lcd.c:L337-L344). The / 2 is embassy's `Ltdc::setup_clocks`, which sets `RCC_PLLSAIDIVR_2`
+// "as in ST's BSP example for the STM32F469I-DISCO".
 const LTDC_PIXEL_CLK_KHZ: u32 = 27_429;
+// "TXEscapeCkdiv = f(LaneByteClk)/15.62 = 4" (lcd.c:L229-L230).
 const TX_ESCAPE_CKDIV: u8 = (DSI_LANE_BYTE_CLK_KHZ / 15_620) as u8;
 
+// Pixels to lane-byte-clock cycles, as ST scales its video timings (lcd.c:L279-L281).
 fn scaled_dsi_cycles(pixels: u16) -> u16 {
     ((pixels as u32 * DSI_LANE_BYTE_CLK_KHZ) / LTDC_PIXEL_CLK_KHZ) as u16
 }
@@ -88,6 +102,8 @@ pub(crate) fn configure_dsi_host(
         return Err(DisplayInitError::DsiRegulatorTimeout);
     }
 
+    // PLLNDIV 125, PLLIDF DSI_PLL_IN_DIV2 (2), PLLODF DSI_PLL_OUT_DIV1 (0): the `!REVA`
+    // path (lcd.c:L215-L218), for 500 MHz on the line.
     DSIHOST.wrpcr().modify(|w| {
         w.set_pllen(true);
         w.set_ndiv(125);
@@ -107,28 +123,49 @@ pub(crate) fn configure_dsi_host(
         return Err(DisplayInitError::DsiPllTimeout);
     }
 
+    // ST sets VSYNC, HSYNC and data enable active high (lcd.c:L272-L274), which in the DSI
+    // host's LPCR is polarity false (embassy's example: "DSI_VSYNC_ACTIVE_HIGH == 0").
     const VS_POLARITY: bool = false;
     const HS_POLARITY: bool = false;
     const DE_POLARITY: bool = false;
+    // "DSI_VID_MODE_BURST; /* Mode Video burst ie : one LgP per line */" (lcd.c:L275).
     const MODE: u8 = 2;
+    // "NullPacketSize = 0xFFF", "NumberOfChunks = 0" (lcd.c:L276-L277).
     const NULL_PACKET_SIZE: u16 = 0x0FFF;
     const NUMBER_OF_CHUNKS: u16 = 0;
+    // "Enable sending commands in mode LP (Low Power)" (lcd.c:L288).
     const LP_COMMAND_ENABLE: bool = true;
+    // "LPLargestPacketSize = 16", "LPVACTLargestPacketSize = 0" (lcd.c:L292, L296).
     const LP_LARGEST_PACKET_SIZE: u8 = 16;
     const LPVACT_LARGEST_PACKET_SIZE: u8 = 0;
+    // "Allow sending LP commands during <period>": all six (lcd.c:L301-L306).
     const LPHORIZONTAL_FRONT_PORCH_ENABLE: bool = true;
     const LPHORIZONTAL_BACK_PORCH_ENABLE: bool = true;
     const LPVERTICAL_ACTIVE_ENABLE: bool = true;
     const LPVERTICAL_FRONT_PORCH_ENABLE: bool = true;
     const LPVERTICAL_BACK_PORCH_ENABLE: bool = true;
     const LPVERTICAL_SYNC_ACTIVE_ENABLE: bool = true;
+    // Never set by ST's board file, so 0; embassy's example: "=> false according to debugger".
     const FRAME_BTAACKNOWLEDGE_ENABLE: bool = false;
+    // "Configure DSI PHY HS2LP and LP2HS timings" (lcd.c:L311-L317): 35 and 35 on each lane.
     const CLOCK_LANE_HS2_LPTIME: u16 = 35;
     const CLOCK_LANE_LP2_HSTIME: u16 = 35;
     const DATA_LANE_HS2_LPTIME: u8 = 35;
     const DATA_LANE_LP2_HSTIME: u8 = 35;
+    // "DataLaneMaxReadTime = 0" (lcd.c:L316). MRD_TIME is what a read may take, in lane byte
+    // clock cycles. RM0386 §18.9.4: a read that does not fit "in a BLLP period" is
+    // "dispatched on the last line of a frame", and then "the video transmission must be
+    // stopped during this period". What the host does with no time at all for a read, the
+    // manual does not say.
     const DATA_LANE_MAX_READ_TIME: u16 = 0;
+    // "StopWaitTime = 10" (lcd.c:L317).
     const STOP_WAIT_TIME: u8 = 10;
+    // ES0321 2.8.2 (STM32F469xx/479xx errata, Rev 14): "The DSI Host does not calculate the
+    // value configured in LP2HS_TIME plus HS2LP_TIME but twice the value configured in HS2LP_TIME
+    // instead." Workaround: "Configure HS2LP_TIME and LP2HS_TIME with the same value as the
+    // maximum of either HS2LP_TIME and LP2HS_TIME." ST's HAL does it in
+    // HAL_DSI_ConfigPhyTimer; embassy's example carries the same comment. Moot here in any case:
+    // CLCR.ACR is 0 below, so the host does not turn the clock lane off between transmissions.
     const MAX_TIME: u16 = if CLOCK_LANE_HS2_LPTIME > CLOCK_LANE_LP2_HSTIME {
         CLOCK_LANE_HS2_LPTIME
     } else {
@@ -145,8 +182,13 @@ pub(crate) fn configure_dsi_host(
         w.set_acr(false);
     });
 
+    // DSI_TWO_DATA_LANES (lcd.c:L227): NL = 01, "Two data lanes (lanes 0 and 1)" (RM0386,
+    // DSI_PCONFR).
     DSIHOST.pconfr().modify(|w| w.set_nl(1));
     DSIHOST.ccr().modify(|w| w.set_txeckdiv(TX_ESCAPE_CKDIV));
+    // UIX4 = IntegerPart((1000 / f_PHY_MHz) * 4) = 8 at 500 MHz: ST's HAL derives it
+    // (stm32f4xx_hal_dsi.c, DSI_PLLInit); the example confirms "8 is set in the BSP example
+    // (confirmed with Debugger)".
     DSIHOST.wpcr0().modify(|w| w.set_uix4(8));
     DSIHOST.ier0().write_value(Ier0(0));
     DSIHOST.ier1().write_value(Ier1(0));
