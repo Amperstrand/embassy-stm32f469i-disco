@@ -1,0 +1,11 @@
+[package]
+name = "pdm-cic"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.94.0"
+license = "MIT OR Apache-2.0"
+description = "A CIC decimator for a PDM microphone that drives its data for half of each clock period"
+repository = "https://github.com/Amperstrand/embassy-stm32f469i-disco"
+homepage = "https://github.com/Amperstrand/embassy-stm32f469i-disco"
+
+[dependencies]

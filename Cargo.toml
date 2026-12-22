@@ -21,7 +21,7 @@ test = false
 # The screens of the hardware tests, drawn by the examples and checked on the
 # host: `cargo test -p hil-screens --features std`.
 [workspace]
-members = ["hil-screens"]
+members = ["hil-screens", "pdm-cic"]
 
 [features]
 default = ["display", "touch"]
@@ -38,6 +38,11 @@ cortex-m = "0.7"
 defmt = { version = "1.0", optional = true }
 embedded-hal = "1.0"
 embedded-hal-02 = { package = "embedded-hal", version = "0.2.7", optional = true }
+
+# The PDM microphones' decimator: pure logic, tested on the host (`cargo test -p pdm-cic`).
+# A path dependency without a version, like the git-pinned `nt35510` below: publishing this
+# crate will want `pdm-cic` published first.
+pdm-cic = { path = "pdm-cic" }
 
 # Display dependencies
 stm32-fmc = { version = "0.4.0", features = ["sdram"], optional = true }
