@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The texts of the two licences the manifest names, `LICENSE-MIT` and
+  `LICENSE-APACHE`: the package declared `MIT OR Apache-2.0` and shipped
+  neither.
+
 - A camera bench (`docs/panel-cam.md`, `tools/panel-cam/`): a page for a phone's
   Chrome that hands the host the camera's photographs, frames of its preview,
   recordings and what it decodes; the host tools that calibrate the rig from
@@ -95,6 +99,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `run_hil.sh` finds each USB example's port by the VID:PID its own descriptor
+  names (`c0de:cafe` for the echo, `16c0:27dd` for the stress), waits for it to
+  enumerate, and when nothing answers lists the host's ACM devices by name. It
+  took the stress example's VID:PID for every example and fell back to
+  `/dev/ttyACM0` whenever that existed: on 2026-12-22 that was the camera
+  rig's phone, and the echo check of a working board failed 13 of 13 while
+  the stress test passed on the same board a minute later. With the fix, on
+  the board: echo 20 of 20, stress 600 packets.
+
+- `run_hil.sh` reads each example's ELF path from cargo's own message
+  (`artifact_path`). It guessed `target/<target>/release/examples/…`, and a
+  target-dir set anywhere else — `~/.cargo/config.toml` on the bench host
+  sets one, as does `CARGO_TARGET_DIR` — failed the RTT and USB phases on
+  every suite with "No such file" while cargo had built it elsewhere.
+  Phase 1 was not affected: cargo's own runner knows its artifacts.
+- Phase 3's `async_cdc_minimal` suite takes an echo check
+  (`tests/usb_cdc_echo.py`). It ran `tests/usb_cdc_test.py`, which waits for
+  the `TEST` lines a test firmware prints; the example is an echo and prints
+  nothing by itself, so the suite could not pass. The echo check sends
+  packets of differing sizes and expects `ECHO:` plus the bytes back.
+- On the board (2026-12-21, headless, bench-wrapped): with a
+  `CARGO_TARGET_DIR` set away from the tree, the full battery — phase 1
+  26/26, phase 2 `extensive_hw_test` 22/22, `hw_diag` 38/38,
+  `board_blinky` 13 heartbeats, the interactive suite skipped by name,
+  phase 3 the echo check 20/20 and the stress suite 600 packets — on the
+  lock #43 refreshed. The run before the fix, same hold, failed phases 2
+  and 3 on the guess.
+
+
 - The OTM8009A branch of panel init ignored the `orientation` it was given:
   it hardcoded `Mode::Landscape` with the portrait 480x800 `cols`/`rows`,
   where the crate's own comments say portrait CASET ends at 0x1DF (479) and
@@ -177,6 +210,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pass over the `try_new`-converted display examples, the `heapless` 0.9
   dev-dependency move heard once on the board, and the first GitHub run of
   the new CI jobs.
+- `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
+  names the reader; it had said `embassy-stm32 @ 84444a19` and
+  `nt35510 0.1.0`.
+
 - `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
   names the reader; it had said `embassy-stm32 @ 84444a19` and
   `nt35510 0.1.0`.
