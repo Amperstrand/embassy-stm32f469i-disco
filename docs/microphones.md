@@ -66,7 +66,7 @@ structure and no sound — which is what the first hour of 2026-12-21 saw.
   ready for it, the bench's rig is not: it needs the phone's speaker to reach the board.
 - A better decimator: the CIC's rejection of the bands that fold in at multiples of the
   sample rate is a second-order filter's. ST uses a 64-tap FIR.
-- Which half of the wire is the data ([`Cic::SELECT`]) settled by a tone: both halves
+- Which half of the wire is the data ([`SELECT`]) settled by a tone: both halves
   gave the noise floor and the motor to within a decibel.
 
 ## The clock
@@ -93,5 +93,6 @@ mics.read(&mut block).await;
 
 [`Microphones::new`]: crate::mics::Microphones::new
 [`Microphones::read`]: crate::mics::Microphones::read
+[`SELECT`]: crate::mics::SELECT
 [`config_180_i2s`]: crate::config_180_i2s
 [`config_180`]: crate::config_180

@@ -70,6 +70,8 @@ See `examples/board_display.rs` and `examples/board_touch.rs` for complete worki
 | `bringup` | Historical bring-up and register-level examples | No |
 | `defmt` | `defmt` logging support | No |
 
+The microphones ([`mics`](src/mics.rs)) are always compiled: no feature gates them, and none is needed — their clock is PLLI2S, which takes nothing the display uses (see [docs/microphones.md](docs/microphones.md)).
+
 ```toml
 [dependencies]
 embassy-stm32f469i-disco = { git = "https://github.com/Amperstrand/embassy-stm32f469i-disco", branch = "main" }
@@ -93,7 +95,7 @@ See [docs/CLOCK-Configurations.md](docs/CLOCK-Configurations.md) for the full cl
 ## Hardware
 
 - **MCU**: STM32F469NIH6 (Cortex-M4F, 180 MHz)
-- **Display**: 480x800 RGB888 LCD via DSI/LTDC (NT35510)
+- **Display**: 480x800 LCD via DSI/LTDC, RGB888 by default (RGB565 optional); NT35510 (B08) or OTM8009A
 - **SDRAM**: 16 MB via FMC (IS42S32400F-6BL)
 - **Touch**: FT6X06 capacitive touch via I2C1
 - **USB**: OTG FS (CDC-ACM)
@@ -117,6 +119,14 @@ Board API examples are the recommended starting points. Build all with `cargo bu
 | `test_display_interactive` | Interactive display diagnostics |
 | `async_cdc_minimal` | USB CDC echo (st-flash, not probe-rs) |
 | `test_usb_cdc_stress` | USB CDC stress test |
+| `white_card` | Calibration cards for the camera bench: white, black, edges, corner |
+| `panel_bench` / `panel_bench_565` | The fifteen measuring cards, in RGB888 / in RGB565 |
+| `dsi_pattern` | The DSI host's own colour bars and BER pattern — no framebuffer, no SDRAM |
+| `qr_static` / `qr_stream` | QR codes held for a camera; streamed with the back buffer |
+| `latency` | Draw-to-photon latency: LEDs and a band at the centre in the same iteration |
+| `led_probe` | Whether the user LEDs are in the camera's view |
+| `panel_regs` | The panel's registers read back over DSI after boot |
+| `mics` / `mics_line` | The microphones: levels and a spectrum over RTT; the data line with and without its clock |
 
 The screens the interactive suites show are drawn by [`hil-screens`](hil-screens/), a workspace member: once, in text that reads at arm's length, and checked on the host first (`cargo test -p hil-screens --features std`). To see them without a board: `cargo run -p hil-screens --features std --example render`.
 
@@ -176,6 +186,7 @@ See `examples/async_cdc_minimal.rs` for a complete USB CDC example.
 | `config_180()` | fn | 180 MHz PLL config (display + USB + touch) |
 | `config_168()` | fn | 168 MHz PLL config |
 | `config_usb_only()` | fn | 168 MHz, USB without display |
+| `config_180_i2s()` | fn | `config_180()` with PLLI2S for the microphones |
 | `reset_usb_phy()` | fn | Reset USB OTG FS PHY for clean re-enumeration |
 | `send_with_zlp()` | fn | CDC write with automatic zero-length packet on packet-boundary payloads |
 | `CdcAcmWriter` | trait | Abstraction over `CdcAcmClass` / `Sender` for `send_with_zlp` |
@@ -184,6 +195,9 @@ See `examples/async_cdc_minimal.rs` for a complete USB CDC example.
 | `FB_HEIGHT` | const | 800 |
 | `FB_WIDTH` | const | 480 |
 | `SDRAM_SIZE_BYTES` | const | 16_777_216 (16 MB) |
+| `mics::Microphones` | struct | The IMP34DT05 microphones over SPI3 ([docs/microphones.md](docs/microphones.md)) |
+| `mics::MicPins` / `mics::MicClock` | struct / enum | The microphone pin set; where TIM4's clock comes from |
+| `mics::Cic` | struct | The PDM decimator, re-exported from the `pdm-cic` workspace member |
 
 ## Known Issues
 

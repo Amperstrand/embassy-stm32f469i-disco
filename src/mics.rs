@@ -23,8 +23,9 @@
 //! FIR: enough for tones in the first kilohertz or two, which is what an acoustic modem sends.
 //!
 //! The I2S clock is PLLI2S_R, and [`config_180_i2s`](crate::config_180_i2s) sets it to
-//! 51.2 MHz so the division to the bit clock is whole (twenty-five periods of 2.048 MHz
-//! a frame). A program that does not need the microphones keeps [`config_180`](crate::config_180).
+//! 45 MHz, which the link divides by 18 to the 2.5 MHz bit clock — 78,125 32-bit
+//! frames a second, the constants below. A program that does not need the
+//! microphones keeps [`config_180`](crate::config_180).
 
 use embassy_stm32::gpio::{AfType, OutputType, Pull, Speed};
 use embassy_stm32::i2s::{self, Format, Mode, Standard};

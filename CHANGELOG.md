@@ -57,8 +57,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the board. Examples `mics` (the levels and a spectrum over RTT) and `mics_line`
   (the data line pulled, with and without the clock).
 ### Changed
- (`cargo update`;
-  66 version changes, 157 → 151 packages, no source change). Of the direct
+
+- The PDM decimator is its own workspace member, `pdm-cic`, and its unit tests run on
+  the host in CI (`cargo test -p pdm-cic`): pure logic with no hardware in it — in the
+  library, where `test = false`, the tests would never compile (`7d7b2f8`, `94f2587`).
+- `cargo update` (66 version changes, 157 → 151 packages, no source change). Of the direct
   dependencies: `embassy-time` 0.5.1 → 0.5.2, `embedded-test` 0.7.1 →
   0.7.3, `defmt` 1.0.1 → 1.2.0, `defmt-rtt` 1.1.0 → 1.3.1, `cortex-m`
   0.7.7 → 0.7.10, `cortex-m-rt` 0.7.5 → 0.7.7, `heapless` 0.9.2 → 0.9.4;
@@ -108,6 +111,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answer, and the 2026-12-22 BSP audit (CI, workspace layout, examples,
   documentation accuracy, the `DsiPanel` question) whose corrections the doc
   and CI commits of 2026-12-22 apply.
+- The accuracy sweep of 2026-12-22 (docs/research/2026-12-22-bsp-audit.md §d, each
+  correction with its source there): AGENTS.md's build/run lines, CI prose, phase table
+  and architecture map match the tree again (the map had listed 18 example files that
+  do not exist and omitted the 11 that do; the phase table said 10 RTT suites where
+  `RTT_TESTS` is 4); its pin table no longer double-books SDRAM pads as LTDC/DSI; the
+  embassy-stm32 0.6.0 date follows its changelog (2026-03-10); README's example table
+  gains the 11 examples it omitted, and both README and AGENTS say RGB888-by-default;
+  the mics module doc's clock paragraph says what its constants say (45 MHz, ÷18);
+  microphones.md's `Cic::SELECT` is `mics::SELECT`; PIN-CONSUMPTION's usage example
+  uses `Board::try_new` (it quoted pre-0.2.0 APIs); known-issues gains the
+  DCS-read-in-video-mode section panel-cam.md links to, and its async-BSP snippet
+  uses the current API.
 - `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
   names the reader; it had said `embassy-stm32 @ 84444a19` and
   `nt35510 0.1.0`.
