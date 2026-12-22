@@ -104,6 +104,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the stress test passed on the same board a minute later. With the fix, on
   the board: echo 20 of 20, stress 600 packets.
 
+- `panelmeasure.py --help` crashed (`TypeError: %o format`) on a bare `%` in
+  an argparse help string ("92% of the frame's top brightness") — argparse
+  interpolates help strings, so a literal `%` must be `%%`. Found by running
+  `--help` over every bench tool after the ruff pass; the other nine tools
+  were clean, and this was the only bare `%` in any help string.
+>>>>>>> fc9974a (fix(tools): panelmeasure --help crashed on a bare % in an argparse help string)
 - `run_hil.sh` reads each example's ELF path from cargo's own message
   (`artifact_path`). It guessed `target/<target>/release/examples/…`, and a
   target-dir set anywhere else — `~/.cargo/config.toml` on the bench host

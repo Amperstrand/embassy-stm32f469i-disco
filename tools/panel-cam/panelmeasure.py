@@ -285,7 +285,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["find", "calibrate", "rectify", "compare"])
     ap.add_argument("photo")
-    ap.add_argument("--threshold", type=float, help="on the brightest channel (default: 92% of the frame's top brightness)")
+    ap.add_argument("--threshold", type=float, help="on the brightest channel (default: 92%% of the frame's top brightness)")
     ap.add_argument("--quad", help="calibrate: the rig file to write; else: the rig file to read")
     ap.add_argument("--out", help="rectify: where the upright panel goes (PNG)")
     ap.add_argument("--reference", help="the image the host meant to draw (PPM/PNG): turns the panel upright, and compares")
