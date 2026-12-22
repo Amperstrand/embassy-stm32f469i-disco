@@ -1,4 +1,11 @@
 //! Minimal USB CDC echo example without defmt (production-safe).
+//!
+//! ```text
+//! cargo build --release --target thumbv7em-none-eabihf --example async_cdc_minimal
+//! ```
+//!
+//! Deployed with st-flash, not probe-rs (the probe breaks USB enumeration):
+//! the full command sequence is in AGENTS.md, "USB CDC Stress Test".
 #![no_main]
 #![no_std]
 

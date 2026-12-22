@@ -3,15 +3,9 @@
 //! Mirrors the verified-working embassy dsi_bsp.rs example (commit 83e0d37)
 //! with portrait adaptation and SDRAM framebuffer.
 //!
-//! Build:
-//!   cargo build --release --target thumbv7em-none-eabihf \
-//!     --manifest-path /home/ubuntu/src/embassy-stm32f469i-disco/Cargo.toml \
-//!     --example display_minimal
-//!
-//! Flash (RTT debug — USB will NOT work):
-//!   arm-none-eabi-objcopy -O binary target/thumbv7em-none-eabihf/release/display_minimal /tmp/display_minimal.bin
-//!   st-flash --connect-under-reset write /tmp/display_minimal.bin 0x08000000
-//!   st-flash --connect-under-reset reset
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --features bringup --example raw_display_minimal
+//! ```
 
 #![no_std]
 #![no_main]

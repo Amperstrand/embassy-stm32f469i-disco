@@ -1,4 +1,11 @@
 //! USB CDC stress test: rapid bidirectional data transfer without defmt.
+//!
+//! ```text
+//! cargo build --release --target thumbv7em-none-eabihf --example test_usb_cdc_stress
+//! ```
+//!
+//! Deployed with st-flash, not probe-rs (the probe breaks USB enumeration):
+//! the full command sequence is in AGENTS.md, "USB CDC Stress Test".
 #![no_std]
 #![no_main]
 

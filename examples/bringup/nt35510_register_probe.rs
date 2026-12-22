@@ -1,4 +1,8 @@
 //! NT35510 panel hardware diagnostic: register reads, ID verification, DSI command tests.
+//!
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --features bringup --example nt35510_register_probe
+//! ```
 #![no_std]
 #![no_main]
 

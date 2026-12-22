@@ -1,10 +1,8 @@
 //! Draw "Hello STM32F469!" on the display using the Board API.
 //!
-//! Build:
-//!   cargo build --target thumbv7em-none-eabihf --example board_display
-//!
-//! Flash:
-//!   probe-rs run --chip STM32F469NIHx --example board_display
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --example board_display
+//! ```
 
 #![no_std]
 #![no_main]

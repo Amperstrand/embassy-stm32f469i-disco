@@ -1,4 +1,8 @@
 //! Comprehensive on-screen hardware diagnostic: SDRAM, display, touch, USB.
+//!
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --example hw_diag
+//! ```
 #![no_std]
 #![no_main]
 

@@ -3,15 +3,9 @@
 //! Tests `DisplayCtrl::try_new()` BSP API with SDRAM framebuffer.
 //! Draws 4 color bands (red/green/blue/white) to verify display output.
 //!
-//! Build:
-//!   cargo build --release --target thumbv7em-none-eabihf \
-//!     --manifest-path /home/ubuntu/src/embassy-stm32f469i-disco/Cargo.toml \
-//!     --example display_hybrid
-//!
-//! Flash (RTT debug — USB will NOT work):
-//!   arm-none-eabi-objcopy -O binary target/thumbv7em-none-eabihf/release/display_hybrid /tmp/display_hybrid.bin
-//!   st-flash --connect-under-reset write /tmp/display_hybrid.bin 0x08000000
-//!   st-flash --connect-under-reset reset
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --example display_hybrid
+//! ```
 
 #![no_std]
 #![no_main]

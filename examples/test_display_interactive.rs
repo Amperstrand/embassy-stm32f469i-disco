@@ -6,13 +6,13 @@
 //! Phase 4: Swipe lines (drag finger between two markers)
 //! Phase 5: Random dot chase (10 rounds, measures accuracy)
 //!
-//! Deploy:
-//!   cargo build --release --target thumbv7em-none-eabihf --example test_display_interactive --features defmt
-//!   arm-none-eabi-objcopy -O binary target/.../test_display_interactive test.bin
-//!   st-flash --connect-under-reset write test.bin 0x08000000
-//!   st-flash --connect-under-reset reset
-//!   sleep 15
-//!   python3 -c "import serial,time;s=serial.Serial('/dev/ttyACM1',115200,timeout=120);..."
+//! Deployed with st-flash, not probe-rs (the probe breaks the USB serial
+//! this example reads its log from): the command sequence is in AGENTS.md,
+//! "USB CDC Stress Test".
+//!
+//! ```text
+//! cargo build --release --target thumbv7em-none-eabihf --example test_display_interactive
+//! ```
 
 #![no_std]
 #![no_main]

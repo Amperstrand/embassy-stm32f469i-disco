@@ -3,11 +3,9 @@
 //! Toggles the green LED (PG6, LD1) once per second and logs the blink count
 //! over RTT so a logic analyzer is not required to confirm heartbeat.
 //!
-//! Build:
-//!   cargo build --target thumbv7em-none-eabihf --example board_blinky
-//!
-//! Flash and run:
-//!   probe-rs run --chip STM32F469NIHx --example board_blinky
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --example board_blinky
+//! ```
 
 #![no_std]
 #![no_main]

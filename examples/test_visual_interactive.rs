@@ -5,6 +5,10 @@
 //! its ring. Results go out over RTT (defmt) in the TEST/SUMMARY form
 //! `run_hil.sh` reads.
 //!
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --example test_visual_interactive
+//! ```
+//!
 //! Every screen is drawn by `hil-screens`, once, before the loop that waits
 //! for the person: nothing here redraws while it polls.
 //!

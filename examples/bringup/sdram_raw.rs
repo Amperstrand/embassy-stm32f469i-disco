@@ -1,4 +1,8 @@
 //! SDRAM initialization and memory test using SdramCtrl BSP API.
+//!
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --features bringup --example sdram_raw
+//! ```
 #![no_std]
 #![no_main]
 

@@ -1,3 +1,9 @@
+//! Display + touch, the same as `display_touch`, in RGB565: the layer and
+//! the DSI link carry 16 bits a pixel.
+//!
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --example display_touch_rgb565
+//! ```
 #![no_std]
 #![no_main]
 

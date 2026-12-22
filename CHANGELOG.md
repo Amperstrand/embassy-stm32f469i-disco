@@ -143,6 +143,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uses `Board::try_new` (it quoted pre-0.2.0 APIs); known-issues gains the
   DCS-read-in-video-mode section panel-cam.md links to, and its async-BSP snippet
   uses the current API.
+- Every example now opens with the same copy-pastable run line in a fenced
+  block (`cargo run --release --target thumbv7em-none-eabihf --example NAME`,
+  `--features bringup` on the bring-up ones, and the st-flash note on the
+  two USB examples, whose deployment the probe breaks). The old headers
+  carried more than an old convention: three named examples that do not
+  exist (`display_minimal`, `embassy_display_bsp_minimal`,
+  `test_clk48_hypothesis`), two baked a `--manifest-path` from another
+  machine (`/home/ubuntu/src/embassy-stm32f469i-disco`), and two examples
+  (`display_touch`, `display_touch_rgb565`) had no header at all.
 - `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
   names the reader; it had said `embassy-stm32 @ 84444a19` and
   `nt35510 0.1.0`.

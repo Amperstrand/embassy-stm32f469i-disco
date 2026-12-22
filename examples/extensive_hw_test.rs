@@ -1,4 +1,8 @@
 //! Unified on-device hardware test with RTT logging, display output, and touch demo.
+//!
+//! ```text
+//! cargo run --release --target thumbv7em-none-eabihf --example extensive_hw_test
+//! ```
 #![no_std]
 #![no_main]
 
