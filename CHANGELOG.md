@@ -46,6 +46,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs/evidence/camera-bench-2026-12-21.md`: every table of the day's runs, from
   the tools' output, and five images.
 
+- `mics`: the three IMP34DT05TR microphones, read as ST's board file wires them — SPI3
+  in master receive, TIM4 halving a clock onto PD13, a second-order CIC to 19,531
+  samples a second — and `config_180_i2s` (PLLI2S at 45 MHz, a whole division to the
+  bit clock). `MicClock::Timer` has TIM4 count its own clock at the bit clock's rate,
+  synchronous with the I2S by construction: this bench's board has SB6 open, so the
+  bit clock never comes back on PD12 and ST's path gives the microphone no clock. The
+  decimator keeps one of every two samples on the wire, because the microphone drives
+  its data for half of each clock period and floats for the rest. `docs/microphones.md`.
+  Seen on 2026-12-21: 19,531 samples a second; a noise floor of −80 dBFS a bin, the
+  64-dB-SNR part's; the phone's vibration motor against the board at −41 dBFS against
+  a −67 floor. Not heard: the phone's speaker, which lies face-down and fires away
+  from the board. Examples `mics` (the levels and a spectrum over RTT) and `mics_line`
+  (the data line pulled, with and without the clock).
+
 ### Changed
 
 - Dependencies refreshed within their compatible ranges (`cargo update`;
@@ -62,6 +76,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   doc); **not run on a board** — the next window owes it.
 
 ### Fixed
+
+- `run_hil.sh` finds each USB example's port by the VID:PID its own descriptor
+  names (`c0de:cafe` for the echo, `16c0:27dd` for the stress), waits for it to
+  enumerate, and when nothing answers lists the host's ACM devices by name. It
+  took the stress example's VID:PID for every example and fell back to
+  `/dev/ttyACM0` whenever that existed: on 2026-12-22 that was the camera
+  rig's phone, and the echo check of a working board failed 13 of 13 while
+  the stress test passed on the same board a minute later. With the fix, on
+  the board: echo 20 of 20, stress 600 packets.
 
 - `run_hil.sh` reads each example's ELF path from cargo's own message
   (`artifact_path`). It guessed `target/<target>/release/examples/…`, and a

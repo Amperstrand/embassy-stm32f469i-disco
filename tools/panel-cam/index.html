@@ -91,7 +91,9 @@ async function grab(kind) {
   await fetch('/frame?want=' + want, { method: 'POST', body: blob });
 }
 
+let camStream = null;
 let crop = null, native = false, detector = null, delivered = 0, tLast = 0, deliveredNow = 0, nativeOk = false, mark = '';
+let decodePx = 400; // the long side of what jsQR is given (2026-12-21: 400 decodes, 500 does not; 320 is faster)
 async function decodeLoop() {
   // Once per delivered camera frame (requestVideoFrameCallback, with the time it was
   // delivered); requestAnimationFrame when a browser has no such callback. The crop is the
@@ -106,7 +108,7 @@ async function decodeLoop() {
     // jsQR finds no code in a crop of 500 or 861 px and finds it at 400 and 320 (2026-12-21,
     // the same frame: its finder-pattern scan is thrown by modules this large); the native
     // detector takes the full crop.
-    const k = native ? 1 : Math.min(1, 400 / Math.max(w, h));
+    const k = native ? 1 : Math.min(1, decodePx / Math.max(w, h));
     const cw = Math.round(w * k), ch = Math.round(h * k);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     g.drawImage(v, x, y, w, h, 0, 0, cw, ch);
@@ -198,6 +200,7 @@ async function poll() {
       if (Array.isArray(c.crop) && c.crop.length === 4 && String(c.crop) !== String(crop)) {
         crop = c.crop.map(Math.round); d.textContent = 'crop ' + crop.join(',');
       }
+      if (typeof c.px === 'number' && c.px !== decodePx) { decodePx = c.px; }
       if (typeof c.native === 'boolean' && c.native !== native) {
         native = c.native;
         if (native && !detector && nativeOk) { detector = new BarcodeDetector({ formats: ['qr_code'] }); d.textContent = 'decoder: BarcodeDetector'; }
@@ -210,7 +213,7 @@ async function poll() {
       if (c.record === true && (!rec || rec.state === 'inactive')) await record(true);
       if (c.record === false && rec && rec.state !== 'inactive') await record(false);
       const st = track ? track.getSettings() : {};
-      s.textContent = (st.width || '?') + 'x' + (st.height || '?') + ' ' + (st.frameRate || '?') + 'fps torch:' + (st.torch === true ? 'ON' : 'off') + ' zoom:' + (st.zoom || 1) + ' ev:' + ev + ' exp:' + (st.exposureTime || 'auto') + ' iso:' + (st.iso || 'auto') + ' frames:' + want + ' fps:' + deliveredNow + (crop ? ' crop' : '') + (native ? ' native' : '') + ' last:' + lastBlob + ' empty:' + empties + ' v:' + v.videoWidth + (v.paused ? ' paused' : '') + ' rs' + v.readyState + ' muted:' + (track && track.muted) + ' mutes:' + mutes + (why ? ' WHY: ' + why : '') + (stillBroken ? ' (preview frames)' : '');
+      s.textContent = (st.width || '?') + 'x' + (st.height || '?') + ' ' + (st.frameRate || '?') + 'fps torch:' + (st.torch === true ? 'ON' : 'off') + ' zoom:' + (st.zoom || 1) + ' ev:' + ev + ' exp:' + (st.exposureTime || 'auto') + ' iso:' + (st.iso || 'auto') + ' frames:' + want + ' fps:' + deliveredNow + (crop ? ' crop' : '') + (native ? ' native' : ' px:' + decodePx) + ' last:' + lastBlob + ' empty:' + empties + ' v:' + v.videoWidth + (v.paused ? ' paused' : '') + ' rs' + v.readyState + ' muted:' + (track && track.muted) + ' mutes:' + mutes + (why ? ' WHY: ' + why : '') + (stillBroken ? ' (preview frames)' : '');
       if (decoding && decodes.length) await flushDecodes();
     } catch (e) { await sleep(1000); }
     await sleep(150);

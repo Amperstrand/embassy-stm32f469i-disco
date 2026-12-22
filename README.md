@@ -120,6 +120,8 @@ Board API examples are the recommended starting points. Build all with `cargo bu
 
 The screens the interactive suites show are drawn by [`hil-screens`](hil-screens/), a workspace member: once, in text that reads at arm's length, and checked on the host first (`cargo test -p hil-screens --features std`). To see them without a board: `cargo run -p hil-screens --features std --example render`.
 
+The board's microphones are read by [`mics`](src/mics.rs): [`docs/microphones.md`](docs/microphones.md) says how they are wired, what this board needs for them, and what was heard.
+
 A camera is the bench's only photometer: [`docs/panel-cam.md`](docs/panel-cam.md) says what the camera bench measures on the panel, how to run it under a hold, and what it cannot say.
 
 Bring-up examples (raw register access, `unsafe` code) require `--features bringup`:

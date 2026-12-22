@@ -9,3 +9,6 @@ hil-results/
 
 # bench HIL backups
 tools/hil/results/
+
+# the camera bench tools, once they have been run
+__pycache__/

@@ -6,11 +6,20 @@ use stm32_metapac::LTDC;
 
 use crate::display::{DisplayFormat, DisplayOrientation, FB_HEIGHT, FB_WIDTH};
 
-// NOTE: These timing values differ from nt35510::PanelTiming::STANDARD_PORTRAIT
-// (V_SYNC=1, V_BACK_PORCH=15, V_FRONT_PORCH=16). The embassy BSP uses a
-// manual PLLSAI configuration producing ~54MHz pixel clock, which requires
-// larger vertical blanking intervals. These values are NOT interchangeable
-// with the standard timing — switching would break DSI/LTDC synchronization.
+// ST's timing for the NT35510 panel of the disco board (the nt35510 crate calls it the
+// Frida 3K138), verbatim: NT35510_480X800_HSYNC 2, HBP 34, HFP 34, VSYNC 120, VBP 150,
+// VFP 150 (stm32-nt35510, nt35510.h L145-L151; used by the disco board file,
+// stm32469i_discovery_lcd.c L254-L259 at ec051de). Landscape is the same numbers with H and
+// V swapped (nt35510.h L157-L162). Linux's panel-novatek-nt35510 has the same horizontal
+// values for its video-mode panel, and smaller vertical ones. The nt35510 crate carries
+// these numbers as `PanelTiming::PORTRAIT_DSI`. A frame is 550 px x 1220 lines: at the
+// 27.429 MHz pixel clock, 27,429,000 / 671,000 = 40.9 Hz.
+//
+// Not `nt35510::PanelTiming::STANDARD_PORTRAIT` (V_SYNC 1, V_BP 15, V_FP 16), which the
+// sync BSP uses: in DSI video mode that timing crops the top rows — "LTDC starts emitting
+// active pixels before the panel's vertical active window opens" (the crate's own account).
+// The pixel clock is no difference between them: ST's and the sync BSP's both are 27.429
+// MHz; 54.857 MHz is PLLSAI's output before its division by 2.
 pub(crate) const H_SYNC: u16 = 2;
 pub(crate) const H_BACK_PORCH: u16 = 34;
 pub(crate) const H_FRONT_PORCH: u16 = 34;

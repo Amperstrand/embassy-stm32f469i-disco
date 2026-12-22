@@ -80,8 +80,8 @@ Options:
   --skip PHASE    Skip a phase
   --interactive   Run the suites that need a person at the panel
   --json          Output JSON results to stdout (logs to stderr)
-  --find          Auto-detect USB serial port by VID:PID
-  --port PORT     USB serial port (default: /dev/ttyACM0)
+  --find          Accepted; finding by VID:PID is what the runner does by default
+  --port PORT     USB serial port (default: found by the example's own VID:PID)
   --list          List available phases and test names
   --help, -h      Show this help
 
@@ -123,32 +123,66 @@ do_list() {
     echo "  usb_cdc_stress (test_usb_cdc_stress, 600 echo packets, st-flash + serial)"
 }
 
-find_usb_port() {
-    if [ -n "$USB_PORT" ]; then
-        echo "$USB_PORT"
-        return
-    fi
-    if python3 -c "import serial.tools.list_ports" 2>/dev/null; then
-        local found
-        found=$(python3 -c "
-import serial.tools.list_ports
-for p in serial.tools.list_ports.comports():
-    vid = f'{p.vid:04x}' if p.vid else ''
-    pid = f'{p.pid:04x}' if p.pid else ''
-    if vid == '16c0' and pid == '27dd':
-        print(p.device)
-        break
-" 2>/dev/null || true)
+# The port of the example just flashed, by the VID:PID its own descriptor names — for
+# as long as it takes to enumerate, `wait_s` seconds. Never "ttyACM0 exists": on
+# 2026-12-22 that was the bench phone's adb interface (the camera rig's phone, attached the
+# night before), which answers ERROR to junk, and the echo check failed 13 of 13 against a
+# working board. Another ACM device on the bench is the rule now, not the exception.
+usb_port_for() {
+    local want="$1"
+    local wait_s="${2:-15}"
+    local waited=0
+    while [ "$waited" -le "$wait_s" ]; do
+        local found rc=0
+        found=$(python3 - "$want" <<'PYPORT'
+import sys
+try:
+    import serial.tools.list_ports
+except ImportError:
+    sys.exit(2)
+want = sys.argv[1].lower()
+hits = [p.device for p in serial.tools.list_ports.comports()
+        if p.vid is not None and p.pid is not None
+        and f"{p.vid:04x}:{p.pid:04x}" == want]
+if len(hits) == 1:
+    print(hits[0])
+    sys.exit(0)
+if hits:
+    # two of the same example on one host: which is the board's is not this script's to guess
+    sys.exit(3)
+sys.exit(1)
+PYPORT
+        ) || rc=$?
         if [ -n "$found" ]; then
             echo "$found"
-            return
+            return 0
         fi
-    fi
-    if [ -e "/dev/ttyACM0" ]; then
-        echo "/dev/ttyACM0"
-        return
-    fi
-    echo ""
+        if [ "$rc" = 2 ]; then
+            fail "pyserial is not importable: cannot find the USB port by VID:PID (pip install pyserial), or pass --port" >&2
+            return 2
+        fi
+        if [ "$rc" = 3 ]; then
+            fail "two devices answer $want: which is the board's is not for this script to guess; pass --port" >&2
+            return 3
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    return 1
+}
+
+# What ACM devices the host has, by the names their descriptors gave them, for a failure to say.
+acm_devices() {
+    python3 - <<'PYACM'
+import os
+by_id = "/dev/serial/by-id"
+names = {}
+if os.path.isdir(by_id):
+    for n in os.listdir(by_id):
+        names[os.path.realpath(os.path.join(by_id, n))] = n
+for dev in sorted(d for d in os.listdir("/dev") if d.startswith("ttyACM")):
+    print(f"  /dev/{dev}: {names.get(f'/dev/{dev}', '(no descriptor name)')}")
+PYACM
 }
 
 # ── Prerequisites check ──────────────────────────────────────────
@@ -555,6 +589,8 @@ run_usb_test() {
     local example=$1
     local python_script=$2
     local py_args=$3
+    # The example's USB VID:PID, as its descriptor names it: what its port is found by.
+    local usb_ids=$4
     local log_file="${LOG_DIR}/phase3_${example}.log"
     local build_log="${LOG_DIR}/phase3_${example}_build.log"
     local elf_path
@@ -606,23 +642,24 @@ print(json.dumps(tests))" 2>/dev/null || echo "$JSON_USB_TESTS")
     fi
     rm -f "$bin_path"
 
-    # Reset + wait for USB enumeration
+    # Reset; the port is then found by what the example enumerates as, waiting for it.
     st-flash --connect-under-reset reset >> "$log_file" 2>&1 || true
-    warn "Waiting 15s for USB enumeration..." >&2
-    sleep 15
-
-    # Find port
-    local test_port
+    local test_port=""
+    local rc=0
     if [ -n "$USB_PORT" ]; then
         test_port="$USB_PORT"
-    elif [ "$FIND_PORT" = true ]; then
-        test_port=$(find_usb_port)
     else
-        test_port="${USB_PORT:-$(find_usb_port)}"
+        test_port=$(usb_port_for "$usb_ids" 15) || rc=$?
     fi
 
     if [ -z "$test_port" ]; then
-        fail "$example: No USB CDC port found" >&2
+        if [ "$rc" = 2 ] || [ "$rc" = 3 ]; then
+            fail "$example: its port could not be chosen ($usb_ids)" >&2
+        else
+            fail "$example: no USB CDC port answers $usb_ids after 15 s" >&2
+        fi
+        acm_devices >&2
+        fail "pass --port <device> if the board's is among them under another identity" >&2
         TOTAL_FAILED=$((TOTAL_FAILED + 1))
         JSON_USB_TESTS=$(echo "$JSON_USB_TESTS" | python3 -c "
 import json,sys
@@ -664,10 +701,10 @@ run_phase_usb() {
     # async_cdc_minimal is an echo: it answers `ECHO:` + the bytes and prints nothing by
     # itself, so it takes the echo check (usb_cdc_test.py waits for TEST lines a test
     # firmware prints — a pairing that could not pass; found on the board 2026-12-21).
-    run_usb_test "async_cdc_minimal" "tests/usb_cdc_echo.py" "--timeout 30" || true
+    run_usb_test "async_cdc_minimal" "tests/usb_cdc_echo.py" "--timeout 30" "c0de:cafe" || true
 
     # 3b: USB CDC stress test
-    run_usb_test "test_usb_cdc_stress" "tests/usb_cdc_stress.py" "--count 600" || true
+    run_usb_test "test_usb_cdc_stress" "tests/usb_cdc_stress.py" "--count 600" "16c0:27dd" || true
 
     local phase_passed=0
     local phase_failed=0

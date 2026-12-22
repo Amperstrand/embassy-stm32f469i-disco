@@ -25,7 +25,9 @@ After SDRAM initialization, the Embassy BSP provides:
 | PA11 | USB DM | USB OTG FS |
 | PA12 | USB DP | USB OTG FS |
 
-**Available:** PA1-PA8, PA13-PA15 (not routed to onboard peripherals)
+| PA4 | I2S3_WS (AF6) | The microphones' word select ([`mics`](../src/mics.rs)): nothing reads it |
+
+**Available:** PA1-PA3, PA5-PA8, PA13-PA15 (not routed to onboard peripherals)
 
 ### Port B
 
@@ -33,8 +35,9 @@ After SDRAM initialization, the Embassy BSP provides:
 |-----|----------|-------|
 | PB8 | I2C1 SCL | Touch controller I2C clock |
 | PB9 | I2C1 SDA | Touch controller I2C data |
+| PB3 | I2S3_CK (AF6) | The microphones' bit clock ([`mics`](../src/mics.rs)); the ST-Link's SWO, not used |
 
-**Available:** PB0-PB7, PB10-PB15 (not routed to onboard peripherals)
+**Available:** PB0-PB2, PB4-PB7, PB10-PB15 (not routed to onboard peripherals)
 
 ### Port C
 
@@ -65,7 +68,11 @@ After SDRAM initialization, the Embassy BSP provides:
 | PD14 | D0 | - | SDRAM data bit 0 |
 | PD15 | D1 | - | SDRAM data bit 1 |
 
-**Available:** PD3, PD6, PD7, PD11-PD13
+| PD6 | I2S3_SD (AF5) | The microphone's data, SPI3 in master receive ([`mics`](../src/mics.rs)) |
+| PD12 | TIM4_CH1 (AF2) | The bit clock back from PB3 through SB6 and R87: open on this bench's board ([`docs/microphones.md`](microphones.md)) |
+| PD13 | TIM4_CH2 (AF2) | The microphone's clock, `MIC_CK` |
+
+**Available:** PD3, PD7, PD11
 
 ### Port E
 

@@ -175,9 +175,10 @@ them. **Eight codes a second is this panel's practical ceiling for a 30-fps phon
 camera**: every code arrives (78 of 80). Above that the camera's frame rate, not the
 panel, loses codes.
 
-What the *page* decoded is a different limit: jsQR at 400 px takes about 70 ms a decode
-on this phone, so it reads at most four or five codes a second however many are shown —
-**about 2 KB/s**, with all forty codes received in ten seconds at four a second. The
+What the *page* decoded is a different limit: jsQR takes about 65–70 ms a decode on this
+phone — at 320 px as at 400 (`/control?px=`), so the cost is the canvas and `getImageData`,
+not the decoder — and it reads at most five or six codes a second however many are shown:
+**about 2.2 KB/s**, with all forty codes received in ten seconds at four a second. The
 phone's native `BarcodeDetector` was no faster here (105 ms on the full crop) and read
 fewer of the torn frames. The page crops to the code at full video resolution and scales
 that to 400 px for jsQR because **jsQR finds no code in a crop of 500 or 861 px and finds

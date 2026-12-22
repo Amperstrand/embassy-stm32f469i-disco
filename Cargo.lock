@@ -465,10 +465,12 @@ dependencies = [
  "heapless 0.8.0",
  "hil-screens",
  "linked_list_allocator",
+ "micromath",
  "nt35510",
  "otm8009a",
  "panic-halt",
  "panic-probe",
+ "pdm-cic",
  "static_cell",
  "stm32-fmc",
  "stm32-metapac",
@@ -964,6 +966,10 @@ dependencies = [
  "cortex-m",
  "defmt",
 ]
+
+[[package]]
+name = "pdm-cic"
+version = "0.1.0"
 
 [[package]]
 name = "pin-project-lite"

@@ -77,6 +77,28 @@ pub fn config_180() -> Config {
     config
 }
 
+/// [`config_180`] with PLLI2S for the microphones: 45 MHz on PLLI2S_R, the I2S clock,
+/// which divides to the microphones' bit clock in a whole number of periods (18 of
+/// 2.5 MHz), and is itself 45 whole MHz — so that a timer counting the main PLL's
+/// 90 MHz in 36 makes the same clock, as [`Microphones`](crate::mics::Microphones) needs
+/// on a board whose SB6 is open.
+///
+/// ```rust,ignore
+/// let p = embassy_stm32::init(embassy_stm32f469i_disco::config_180_i2s());
+/// ```
+pub fn config_180_i2s() -> Config {
+    let mut config = config_180();
+    // 1 MHz into the PLL (the main PLL's ÷8, shared on this chip), ×270, ÷6 on R: 45 MHz.
+    config.rcc.plli2s = Some(Pll {
+        prediv: PllPreDiv::DIV8,
+        mul: PllMul::MUL270,
+        divp: None,
+        divq: None,
+        divr: Some(PllRDiv::DIV6),
+    });
+    config
+}
+
 /// 168 MHz sysclk + 48 MHz USB/RNG via PLL1_Q + 54.86 MHz LTDC via PLLSAI_R.
 ///
 /// Simpler clock tree: PLL1_Q produces exact 48MHz, so no PLLSAI needed for USB.
