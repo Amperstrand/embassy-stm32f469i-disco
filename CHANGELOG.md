@@ -116,6 +116,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `docs/known-issues.md`'s panel auto-detection workaround still showed the
+  pre-0.2.0 `DisplayCtrl::new(p.DSI, p.LTDC, &sdram, …)` — the deprecated
+  panicking constructor with the wrong signature and the wrong peripheral
+  names, exactly what a reader would paste and then fail to compile. It now
+  shows `DisplayCtrl::try_new(framebuffer, p.LTDC, p.DSIHOST, p.PJ2, p.PH7, …)`
+  with the SDRAM that owns the framebuffer, as the examples do. Closes #32.
+
 - `run_hil.sh` finds each USB example's port by the VID:PID its own descriptor
   names (`c0de:cafe` for the echo, `16c0:27dd` for the stress), waits for it to
   enumerate, and when nothing answers lists the host's ACM devices by name. It
