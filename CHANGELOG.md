@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- **The record of DSI reads says what runs have shown, and what they have not.**
+  Three places in `AGENTS.md`, the README's known issue and two doc comments
+  still read "FAIL — BTA/PHY timing" beside the ledger that says the panel
+  answers again (#67). They say now: the register reads answer on the board
+  (`panel_regs`, `v0.3.1`); no run shows whether `BoardHint::Auto` detects by
+  a read or falls back, because a detection and a fallback both yield NT35510
+  and the battery builds without the lines that tell them apart (#69). Found
+  in the review of nt35510#6, whose crate docs restate this record.
+
 ## [0.3.1] - 2026-12-23
 
 ### Added

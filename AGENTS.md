@@ -476,7 +476,7 @@ BSP's own test suite run independently on hardware via probe-rs.
 
 | Subsystem | Status | Notes |
 |-----------|--------|-------|
-| **DSI reads** | FAIL | `DisplayCtrl::probe()` fails consistently (BTA/PHY timing). Workaround: `BoardHint::ForceNt35510` skips probe. Writes work fine, display renders correctly. Not needed for normal operation. |
+| **DSI reads** | registers ANSWER; `Auto`'s probe NOT SHOWN | Register reads answer on the board since #67 (`v0.3.1`): `panel_regs`, the battery's fifth suite — `0A = 9c`, `0C = 07`, CASET `0000–01df`, PASET `0000–031f`. What failed before was not BTA/PHY timing alone: until #48 a read in video mode left the stream displaced, and from a37c9a0 (2026-12-22) to #67 the read loop exited before the panel could answer. **No run shows whether `BoardHint::Auto` now detects by a read or falls back:** `detect_panel` returns NT35510 either way, and says which only under the `defmt` feature, which the battery builds without (#69). Force the panel until it does. Writes were never affected. |
 | **RNG at 180MHz PLL** | PASS | 180MHz config: PLL1_Q=51.4MHz (wrong for USB/RNG). Fix: PLLSAI_Q=48MHz via `divq: Some(PllQDiv::DIV8)`, CK48MSEL routed via DCKCFGR (not DCKCFGR2 — that register does not exist on F469). See #27 (hardware-verified) |
 | **SDIO** | NOT TESTED | No microSD card testing. Out of scope for Cashu wallet use case. |
 
@@ -519,11 +519,20 @@ if x < 3 || x > 476 || y < 3 || y > 796 {
 
 The BSP itself does NOT apply this filter — consumers must implement their own edge rejection.
 
-### DSI Probe Reads Fail (#12 on stm32f469i-disc, closed)
+### DSI Probe Reads (#12 on stm32f469i-disc, closed there; #15 and #69 here)
 
-DSI command-mode reads (used for panel auto-detection) fail with "DSI read error". DSI writes work fine.
+DSI command-mode reads — used for panel auto-detection — failed with
+"DSI read error". DSI writes were never affected.
 
-**Workaround**: `DisplayCtrl::new()` with `BoardHint::Auto` attempts probe up to 3 retries, falls back to NT35510 if inconclusive. Use `BoardHint::ForceNt35510` to skip probe entirely.
+**Shown on this board by runs (2026-12-23, `v0.3.1`):** the register reads
+answer — `panel_regs`, the battery's fifth suite, reads `0A = 9c`, `0C = 07`,
+CASET `0000–01df`, PASET `0000–031f`. **Shown by no run since:** whether
+`BoardHint::Auto` detects by that read or falls back — `detect_panel` returns
+NT35510 either way, and says which only under the `defmt` feature, which the
+battery builds without (#69).
+
+**Until it is shown:** `BoardHint::ForceNt35510` skips the probe; `Auto` tries
+three times and falls back to NT35510 without a word to the caller.
 
 ### probe-rs Breaks USB Enumeration
 
@@ -694,12 +703,18 @@ FT6X06 reports phantom touches at screen edges (x=0, y=445, x=479, y=767). Elect
 **Fix:** Filter with 3px margin: `if x < 3 || x > 476 || y < 3 || y > 796 { return None; }`
 **Reference:** stm32f469i-disc#17
 
-### DSI Command-Mode Reads Fail (2 BSPs)
+### DSI Command-Mode Reads (2 BSPs)
 
-DSI reads (for panel auto-detection) fail with BTA/PHY timing issues. Writes work fine.
+DSI reads (for panel auto-detection) failed on both packages. On this one the
+causes were found one at a time: a read in video mode left the stream displaced
+until the host re-synced after each read (#48), and a read loop's exit could
+fire before the panel answered (#67). Writes were never affected.
 
 **Affected:** embassy BSP#15, stm32f469i-disc#12
-**Fix:** Use `BoardHint::ForceNt35510` to skip probe. Don't rely on DSI reads.
+**State (2026-12-23):** on this package's board the register reads answer
+(`panel_regs`, `v0.3.1`); whether `Auto` detects by them is not shown (#69).
+The sync package's record is its own.
+**Until shown:** Use `BoardHint::ForceNt35510` to skip probe.
 **Reference:** stm32f469i-disc#12
 
 ### memory.x Wrong Flash/RAM Sizes (3 projects)

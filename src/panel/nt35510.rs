@@ -55,7 +55,8 @@ pub enum LcdController {
 pub enum BoardHint {
     /// Probe the panel via DSI reads and fall back to NT35510 on failure.
     Auto,
-    /// Skip probe, assume NT35510. Recommended when DSI reads are unreliable.
+    /// Skip probe, assume NT35510. Recommended while [`BoardHint::Auto`]'s
+    /// outcome cannot be seen (#69): a detection and a fallback look alike.
     ForceNt35510,
     /// Skip probe, assume OTM8009A.
     ForceOtm8009a,
@@ -64,8 +65,10 @@ pub enum BoardHint {
 /// Detect the LCD panel controller via DSI command-mode reads.
 ///
 /// When [`BoardHint::Auto`] is given, attempts up to 3 NT35510 probes via DSI.
-/// Falls back to [`LcdController::Nt35510`] if all probes fail (DSI reads are
-/// unreliable on this board — see Known Issues in AGENTS.md).
+/// Falls back to [`LcdController::Nt35510`] if all probes fail — silently, to
+/// the caller: the outcome is logged only under the `defmt` feature, and is the
+/// same `Nt35510` either way (#69). On the board the register reads answer
+/// since `v0.3.1` (#67); whether a probe under `Auto` does is not yet shown.
 /// Forced hints ([`BoardHint::ForceNt35510`], [`BoardHint::ForceOtm8009a`])
 /// skip the probe entirely.
 pub fn detect_panel(dsi: &mut impl DsiHostCtrlIo, hint: BoardHint) -> LcdController {
