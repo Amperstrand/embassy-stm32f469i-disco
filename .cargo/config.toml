@@ -1,10 +1,15 @@
 [target.thumbv7em-none-eabihf]
 runner = "probe-rs run --chip STM32F469NIHx"
-
-[target.'cfg(all(target_arch = "arm", target_os = "none"))']
 # cortex-m-rt and defmt emit cargo:rustc-link-search but NOT the -T flags themselves.
 # These -T args tell the linker to use link.x / defmt.x as linker scripts.
 # build.rs emits cargo:rustc-link-search=$OUT_DIR so memory.x is found alongside them.
+#
+# On this target, not on a cfg(all(target_arch = "arm", target_os = "none")) of
+# every build: cargo concatenates target rustflags from every .cargo/config.toml
+# on the way up, and a cfg-based section here rode into usb-loadtest's builds
+# (which have their own, and neither defmt nor embedded-test) with defmt.x and
+# embedded-test.x the linker then could not find. The rig builds soft-float
+# thumbv7em-none-eabi and never matches this section; the BSP builds eabihf.
 rustflags = [
     "-C", "link-arg=-Tlink.x",
     "-C", "link-arg=-Tdefmt.x",

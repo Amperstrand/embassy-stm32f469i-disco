@@ -558,7 +558,13 @@ lint-clean and host-tested, and is owed a board run at the next HIL window:
   `python` (ruff), `deny` and the `changelog.yml` workflow. Each was
   validated locally on this host (cargo +1.94.0 check; cargo-deny 0.20.2,
   all four checks ok; ruff 0.16.5 clean; the YAML parses), but the Actions
-  runners are their own environment.
+  runners are their own environment. **Update (2026-12-23): `machete`'s
+  first run was red and stayed red unnoticed through #54 and #55 — it walks
+  every Cargo.toml in the tree and tripped on `usb-loadtest/`, which was
+  neither a workspace member nor excluded. Fixed: the rig is standalone and
+  machete-clean, and `cargo-machete` is installed on this host now, so the
+  local battery includes what CI runs. The other jobs' first runs were
+  green.**
 - **ruff's format check is deliberately not in CI yet**: 15 files would be
   reformatted, which is a pass of its own and belongs to whoever next edits
   those tools.

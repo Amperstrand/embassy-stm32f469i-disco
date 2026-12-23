@@ -8,7 +8,14 @@ description = "Embassy async BSP for the STM32F469I-Discovery board (display, SD
 # The camera bench (docs/panel-cam.md) is of the repository, not of the crate: a phone page,
 # a 257-KB decoder and bench scripts that no user of the BSP runs. The research
 # reports (docs/research/) are the same: of the repository, not of the crate.
-exclude = ["tools/panel-cam/", "docs/research/"]
+exclude = [
+    # Of the repository, not of the crate: the camera bench's page and scripts,
+    # the research reports, and the upstream-embassy rig, which pins its own
+    # patch section and lock against embassy main and is not part of the fleet.
+    "tools/panel-cam/",
+    "docs/research/",
+    "usb-loadtest/",
+]
 readme = "README.md"
 repository = "https://github.com/Amperstrand/embassy-stm32f469i-disco"
 homepage = "https://github.com/Amperstrand/embassy-stm32f469i-disco"
