@@ -194,6 +194,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- `docs/known-issues.md`, "DSI Panel Auto-Detection": the sync-BSP half of the
+  snippet, left by the accuracy sweep of 2026-12-22. It called this crate's
+  `DisplayCtrl::new` with the pre-0.2.0 signature; the sync BSP
+  (`stm32f469i-disc`) has no such type. It now shows `lcd::init_display_full`
+  with that BSP's own `lcd::BoardHint::ForceNt35510`, read from its source at
+  `3d17adb`; says that BSP has no hint that forces the OTM8009A; and that the
+  two BSPs' `BoardHint::Auto` differ (here the DSI probe with a fallback; there
+  an I2C ask of the touch controller first, behind its `touch` feature). And
+  the "Key Dependencies" bullet this section carried twice appears once.
 - `docs/research/`: the two reports behind this branch, every claim quoted
   from its source (the org's greatspectations practice): the 2026-12-21
   display-testing survey whose plan the camera bench and the pattern examples
@@ -226,10 +235,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pass over the `try_new`-converted display examples, the `heapless` 0.9
   dev-dependency move heard once on the board, and the first GitHub run of
   the new CI jobs.
-- `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
-  names the reader; it had said `embassy-stm32 @ 84444a19` and
-  `nt35510 0.1.0`.
-
 - `AGENTS.md` "Key Dependencies" is a reading of the lockfile again, and
   names the reader; it had said `embassy-stm32 @ 84444a19` and
   `nt35510 0.1.0`.

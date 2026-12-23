@@ -53,15 +53,30 @@ that a read can never move the picture *between* the read and the restart.
 
 **Issue:** DSI reads may fail during panel auto-detection (3/3 retries).
 
-**Workaround:** Use `BoardHint::ForceNt35510` or `BoardHint::ForceOtm8009a` to skip the probe and use a known panel type.
+**Workaround:** Skip the probe and name a known panel. Each BSP has a hint type
+called `BoardHint`; they are not the same type and do not offer the same variants:
 
 ```rust
-// Async BSP
+// Async BSP (this crate): BoardHint::Auto | ForceNt35510 | ForceOtm8009a
 let mut board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
 
-// Sync BSP
-let display = DisplayCtrl::new(p.DSI, p.LTDC, &sdram, BoardHint::ForceNt35510);
+// Sync BSP (stm32f469i-disc): lcd::BoardHint has ForceNt35510 and Auto, and no
+// hint that forces the OTM8009A
+let (mut display, _controller, _orientation) = lcd::init_display_full(
+    dp.DSI,
+    dp.LTDC,
+    dp.DMA2D,
+    &mut rcc,
+    &mut delay,
+    lcd::BoardHint::ForceNt35510,
+    lcd::DisplayOrientation::Portrait,
+);
 ```
+
+The two `Auto`s do not mean the same thing. In this crate `Auto` is the DSI
+probe itself, falling back to the NT35510 when it fails. On the sync BSP `Auto`
+asks the FT6X06 touch controller over I2C before any DSI read is attempted, and
+needs that BSP's `touch` feature.
 
 ## FT6X06 Phantom Touches
 
