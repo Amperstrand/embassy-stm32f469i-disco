@@ -7,10 +7,174 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `run_hil.sh --rtt LIST`: phase 2 over any examples, each judged by the RTT line
+  that proves it ran (`name=REGEX,…`; no commas in a REGEX) — for the examples that
+  print no TEST lines: the display examples, the microphones, the register reads.
+  With it the battery gains its fifth suite, `panel_regs` (the DCS reads, by their
+  proof line), and the examples outside the battery ran on the board on 2026-12-23:
+  `display_hybrid`, `display_touch`, `display_touch_rgb565`, `mics` (19,515–19,530
+  samples a second), `mics_line` — all passed.
+- The bench wrapper sanitises its hold identity (labgrid stores the holder as
+  `host/user` and splits it on `/`: a proof line with a slash in it left the place
+  acquired and broke the coordinator's `who`, 2026-12-23) and says "released" only
+  when a read-back shows the place free.
+
+### Fixed
+
+- **Every DCS read on the board was unreadable — a regression of 2026-12-22, in
+  the read loop's exit condition (a37c9a0, in #54), found and fixed on
+  2026-12-23.** That change made the loop exit when `GPSR.RCB` was clear and
+  the payload FIFO empty. RM0386 §18.15.25: RCB is *Read command busy* — "0:
+  No read command on going … set when a read command is issued and cleared
+  when the entire response is stored in the FIFO" — and the host issues a
+  queued read at the next low-speed period, not when software writes it. So
+  right after the write, RCB is clear and the FIFO is empty: the condition
+  was already true, and the loop exited before the panel could answer. The
+  old condition (a reserved bit) never fired, which was wrong in the other
+  direction: it worked. The battery could not see any of it — it forces
+  the panel, and Auto-detect's failed probes fall back silently — until
+  `panel_regs` ran on the board through the new `--rtt` and every register
+  came back `unreadable`. The loop now exits on RCB clearing only after RCB
+  has been seen set; on the board the panel answers again — `0A = 9c`
+  (manufacturer), `0C = 07`, CASET `0000–01df`, PASET `0000–031f` — and the
+  battery is 32/32 with the reads in it. The lesson is the audit's own: a
+  fix reasoned from the manual is a hypothesis until the board runs it.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
 
+- `DsiPanel`, upstream's trait by shape (embassy-stm32 `main` grew
+  `dsihost/panel.rs` with it; the BSP vendors the shape against the pinned
+  release, its two divergences — sync init through the BSP's host, and a
+  `ltdc_config()` that maps the polarity constants rather than hardcoding —
+  documented on the trait for deletion on wave day). `Nt35510Panel` and
+  `Otm8009aPanel` implement it; the LTDC and DSI video timing now come from
+  the panel's constants alone, in the `LtdcConfiguration` the trait builds —
+  one source of truth where there were two hardcoded sets. `DsiColor` joins
+  the public API (upstream's enum verbatim) and `DisplayFormat` maps to it.
+
+- The texts of the two licences the manifest names, `LICENSE-MIT` and
+  `LICENSE-APACHE`: the package declared `MIT OR Apache-2.0` and shipped
+  neither.
+
+- A camera bench (`docs/panel-cam.md`, `tools/panel-cam/`): a page for a phone's
+  Chrome that hands the host the camera's photographs, frames of its preview,
+  recordings and what it decodes; the host tools that calibrate the rig from
+  drawn screens, rectify, measure and report; the bench scripts, each run under a
+  signed hold. It exists because there is no photometer at the bench. With it, on
+  2026-12-21: the fifteen measuring cards measured in RGB888 and RGB565 (white
+  unclipped at 143–152, the grey axis monotonic, the three ramps monotonic, the
+  eight bars in their drawn order, the outer one-pixel line seen); the DSI host's
+  own colour bars and BER pattern on the panel; QR codes decoded from photographs
+  at 6 and 7 px a module and not at 5, 4 or 3; a stream of forty v13 codes at six
+  rates, decoded by the page and held by a recording, frame by frame.
+- `DisplayCtrl::back_buffer` and `swap_buffers`: a second buffer the size of the
+  panel from the SDRAM behind the first, and a swap that points the LTDC layer at
+  it with a reload at the next vertical blank. Drawn in place, a stream of QR codes
+  at sixteen a second showed the camera a torn frame three times in four; swapped,
+  at most one frame in three — the rest being the panel's own scan, which no buffer
+  prevents. Eight codes a second is the practical ceiling for a 30-fps camera.
+- `FramebufferView::as_rgb888` (`Rgb888View`): RGB888 drawing into an RGB565
+  framebuffer, so the screens draw the same in either format.
+- `hil-screens::bench`: the measuring cards (white, black, the primaries, a
+  sixteen-step grey ramp, three colour ramps, rulers, gratings at 2/4/8/16 px,
+  the outer and inset edge lines, an 8-px checkerboard, the bars and text, a
+  corner mark), rendered by the host like the screens and tested to fit the panel.
+- `hil-screens::qr`: the QR blit — whole pixels a module, a four-module quiet
+  zone, a row's neighbouring dark modules as one rectangle — tested on the host.
+  The BSP encodes nothing: the codes are the host's (`tools/panel-cam/qr-matrices.py`).
+- Examples: `white_card`, `panel_bench`, `panel_bench_565`, `dsi_pattern` (the DSI
+  host's own patterns: `DSI_VMCR` bits 16 and 20, which the metapac does not name),
+  `qr_static`, `qr_stream`, `led_probe`, `latency`. `latency.rs` measured
+  draw-to-photon at the panel's centre on 2026-12-21: LED change to half-luminance,
+  mean 38 ms over 157 flips with a 27-fps camera.
+- `docs/evidence/camera-bench-2026-12-21.md`: every table of the day's runs, from
+  the tools' output, and five images.
+- CI: the MSRV job (the library and the host crates built on 1.94.0 —
+  `rust-version` was declared but never built on it; rp-hal's msrv job is the
+  pattern); `cargo-machete` for unused dependencies (esp-hal runs the same
+  action); `cargo-deny` with a `deny.toml` whose licence allow-list is the set
+  the dependency graph actually carries and whose one ignored advisory
+  (`bare-metal`, unmaintained through `cortex-m` — the pinned March-2026
+  embassy set carries it; only the next wave move clears it) says its reason;
+  ruff over the bench's Python with a `ruff.toml` (E501/E702 off: this
+  repository's Python, like its prose, speaks in long lines) — 24 findings
+  fixed with it (unused imports and variables, unsorted imports, trailing
+  whitespace, `zip(..., strict=False)` made explicit); and a `changelog.yml`
+  that enforces a CHANGELOG entry on every PR (dangoslen/changelog-enforcer,
+  as stm32f4xx-hal, stm32-rs and esp-hal run it) — the two commits this
+  changelog had missed are what it would have caught.
+
+- `mics`: the three IMP34DT05TR microphones, read as ST's board file wires them — SPI3
+  in master receive, TIM4 halving a clock onto PD13, a second-order CIC to 19,531
+  samples a second — and `config_180_i2s` (PLLI2S at 45 MHz, a whole division to the
+  bit clock). `MicClock::Timer` has TIM4 count its own clock at the bit clock's rate,
+  synchronous with the I2S by construction: this bench's board has SB6 open, so the
+  bit clock never comes back on PD12 and ST's path gives the microphone no clock. The
+  decimator keeps one of every two samples on the wire, because the microphone drives
+  its data for half of each clock period and floats for the rest. `docs/microphones.md`.
+  Seen on 2026-12-21: 19,531 samples a second; a noise floor of −80 dBFS a bin, the
+  64-dB-SNR part's; the phone's vibration motor against the board at −41 dBFS against
+  a −67 floor. Not heard: the phone's speaker, which lies face-down and fires away
+  from the board. Examples `mics` (the levels and a spectrum over RTT) and `mics_line`
+  (the data line pulled, with and without the clock).
+- `pdm-cic` gains a second suite, `tests/wire.rs`: the decimator held against
+  the wire the IMP34DT05's datasheet describes — Table 6's two microphones
+  sharing one, the floating line, densities, saturation, the comb's null at
+  the sample rate, the gain — with the spectra measured by a real FFT
+  (`microfft`, a dev-dependency of `pdm-cic` now, real-only, one size asked
+  for) and every expected number first measured against an independent
+  implementation. What it found: the CIC's wrapping arithmetic holds through
+  real i32 wraps (the second integrator through six hundred of them, the
+  first comb's state through one, the output pinned at full scale
+  throughout); a tone at the sample rate is annihilated exactly, not folded;
+  the amplitude is the gain comment's to 0.24 per cent; the other microphone
+  on a shared wire is not attenuated but absent — its bits never enter the
+  decimator, 117 dB down in the heard microphone's own floor; and the path's
+  own noise ceiling is 49.5 dB under a first-order microphone model and 43 dB
+  under a clamped second-order one, below the part's 64 dB — the "a better
+  decimator" debt of `docs/microphones.md`, now with its number.
+
+### Changed
+
+- `DsiPanel`'s polarity constants are the DSI's, as upstream reads them: its
+  `DsiHost::set_mode<Panel>` writes them into the host's `LPCR`
+  (`ActiveHigh => false` — ST's "DSI_*_ACTIVE_HIGH == 0"), and the board's
+  are all three active high (lcd.c L272-L274). #59 had given them the LTDC
+  GCR's values (data enable active low), which on wave day would have
+  flipped the DSI's data-enable polarity. The constants are now the DSI's
+  and flow into `LPCR` through the timing the way upstream's `set_mode`
+  does; the LTDC-to-DSI link's polarities — the board's proven GCR values,
+  which are a different thing — are hardcoded in `ltdc_config()`'s default,
+  as upstream's default hardcodes its own. Register for register the same
+  writes as before; board-run the same day (31/31 on the tree before it,
+  register-identical).
+
+- The `heapless` dev-dependency moves 0.8 → 0.9 (0.9.4 in the lock — the only
+  lock entry that moved). Nine RUSTSEC unsound advisories stand against 0.8.0
+  (`cargo deny check advisories`); 0.9.4 clears them all. It is a
+  dev-dependency only (the `mics` and `bringup/nt35510_register_probe`
+  examples), both of which compile against 0.9; not run on a board — the next
+  window owes it.
+- The PDM decimator is its own workspace member, `pdm-cic`, and its unit tests run on
+  the host in CI (`cargo test -p pdm-cic`): pure logic with no hardware in it — in the
+  library, where `test = false`, the tests would never compile (`7d7b2f8`, `94f2587`).
+- `cargo update` (66 version changes, 157 → 151 packages, no source change). Of the direct
+  dependencies: `embassy-time` 0.5.1 → 0.5.2, `embedded-test` 0.7.1 →
+  0.7.3, `defmt` 1.0.1 → 1.2.0, `defmt-rtt` 1.1.0 → 1.3.1, `cortex-m`
+  0.7.7 → 0.7.10, `cortex-m-rt` 0.7.5 → 0.7.7, `heapless` 0.9.2 → 0.9.4;
+  transitively `embassy-usb-driver` 0.2.1 → 0.2.2 and
+  `embassy-time-driver` 0.2.2 → 0.2.3. Every changed package is under an
+  MIT, Apache-2.0 or BSD licence (`cargo metadata --locked`, read for
+  each). The embassy crates stay on the March 2026 release set — the
+  policy and its reason are in `AGENTS.md`, "Key Dependencies". Verified
+  as CI runs it (six feature combos, examples, tests linked, clippy, fmt,
+  doc); **not run on a board** — the next window owes it.
+
+### Fixed
 - `DsiPanel`, upstream's trait by shape (embassy-stm32 `main` grew
   `dsihost/panel.rs` with it; the BSP vendors the shape against the pinned
   release, its two divergences — sync init through the BSP's host, and a
