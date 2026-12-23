@@ -618,6 +618,29 @@ lint-clean and host-tested, and is owed a board run at the next HIL window:
   reformatted, which is a pass of its own and belongs to whoever next edits
   those tools.
 
+## Merged without a camera (the camera round is #64)
+
+The camera left the bench after 2026-12-21. Since then these landed with the
+battery's proof — the display comes up, 31/31 on 2026-12-23 — but not the
+camera's, which is what the panel *shows*:
+
+- **#52, the camera bench's own firmware and tools**: not run since the camera
+  left; their last results are `docs/evidence/camera-bench-2026-12-21.md`.
+- **#59 `DsiPanel`, and #61 its polarity constants**: every timing and polarity
+  register's *source* moved, no value; the measuring cards should read exactly as
+  on 2026-12-21.
+- **a37c9a0 (in #54), the DSI read's break condition**: a read through
+  `examples/panel_regs.rs` with the picture up should leave it unmoved, as the
+  read-resync's photographs of 2026-12-21 showed.
+- **The OTM8009A's orientation (7a8ae4a), timing (#59) and Auto-detect
+  reconfiguration**: the B01 board's — that board as well as the camera.
+
+The owner's decision of 2026-12-23: merge anyway, say the camera verification is
+pending, run it when the camera is back. #64 is the runbook: the regression
+re-run first, then the calibration report, then stm32-rs/stm32f4xx-hal#866's
+photographs. A reading outside the recorded noise is a regression in #52–#63,
+filed with both reports and fixed forward.
+
 ## Cross-Project Recurring Patterns
 
 Patterns that have recurred across Amperstrand STM32F469 projects. Each was independently rediscovered at least twice.

@@ -264,6 +264,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- `AGENTS.md` gains "Merged without a camera": what landed since the camera left
+  the bench (2026-12-21) with the battery's proof but not the camera's — the
+  camera bench's own tools, the `DsiPanel` refactor, the DSI read's break
+  condition, the OTM8009A's three fixes — and #64, the round's runbook.
+
 - `docs/panel-cam.md` gains "When the camera returns": the owner's order of
   2026-12-23 — the regression re-run of the 2026-12-21 battery first, as the
   proof that #52–#61 preserved what was measured; then the calibration report,
