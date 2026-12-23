@@ -264,6 +264,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- The README's *Hardware* section says what this package is — where the board's
+  facts live, once — and points at the handbook's page that maps them, so the
+  single source is linked from both ends.
+
 - `AGENTS.md` gains "Merged without a camera": what landed since the camera left
   the bench (2026-12-21) with the battery's proof but not the camera's — the
   camera bench's own tools, the `DsiPanel` refactor, the DSI read's break
