@@ -19,8 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returns it (it is not re-exported at the crate root; nothing outside the
   crate called it). `hw_diag`, which builds with `Auto`, now asserts a
   read-detected panel and prints how the probe went (`PANELDET …`), so the
-  battery goes red on that path too. **On the board** (tree `fae7c5d`,
-  2026-12-23): `hw_diag` 39/39, `PANELDET probed=true controller=NT35510` —
+  battery goes red on that path too. **On the board** (tree `fae7c5d`, and
+  again on the rebased `93f87a3`; 2026-12-23): `hw_diag` 39/39, `PANELDET probed=true controller=NT35510` —
   under `Auto` the panel is detected by a read, the first run to show it since
   #67 fixed the read loop.
 

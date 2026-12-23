@@ -429,7 +429,10 @@ on the bench.
 
 Nobody at the panel; one hold on `f469-specter-film` through `tools/hil/bench.py`,
 signed `embassy-stm32f469i-disco#69~est=45m~run_hil --skip usb`, released by the
-wrapper. Tree `fae7c5d` (`v0.3.1` + #69). Report `hil-results/report_20261223_223101.txt`.
+wrapper. Tree `fae7c5d` (`v0.3.1` + #69); report `hil-results/report_20261223_223101.txt`. **Run
+again on the rebased tree `93f87a3`** (`main` at `1a95954`, with #71's microphone fix,
+plus this change): the same — `hw_diag` 39/39, `PANELDET probed=true controller=NT35510`;
+report `hil-results/report_20261223_223835.txt`.
 
 | Phase | Result | Tests | Notes |
 |-------------|--------|-------|-------|
