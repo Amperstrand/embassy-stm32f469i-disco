@@ -2,7 +2,7 @@
 
 ## Overview
 
-The STM32F469I-DISCO development board routes many GPIO pins to the on-board 16MB SDRAM memory. This consumes 52 pins across seven GPIO ports (C, D, E, F, G, H, I) — the count of the summary table at the foot of this document — leaving limited pins available for other peripherals.
+The STM32F469I-DISCO development board routes many GPIO pins to the on-board 16MB SDRAM memory. This consumes 56 pins across seven GPIO ports (C, D, E, F, G, H, I) — the list `sdram_init!` in `src/sdram.rs` hands to the FMC — leaving limited pins available for other peripherals.
 
 Understanding which pins are consumed and which remain available is critical when designing applications that need to use additional peripherals like SDIO, touch input, or custom GPIO functions.
 
@@ -159,15 +159,25 @@ After SDRAM initialization, the Embassy BSP provides:
 | PI9 | D30 | - | SDRAM data bit 30 |
 | PI10 | D31 | - | SDRAM data bit 31 |
 
-**Available:** PI8, PI11
+**Available:** PI8, PI11–PI15
+
+### Port J
+
+| Pin | Function | Notes |
+|-----|----------|-------|
+| PJ2 | DSIHOST_TE (AF13) | The DSI host's tearing-effect input, taken by `DisplayCtrl::try_new` and by `Board::try_new` |
+
+**Available:** PJ0, PJ1, PJ3–PJ5, PJ12–PJ15
 
 ### Port K
+
+The package has five pins on this port, PK3–PK7.
 
 | Pin | Function | Notes |
 |-----|----------|-------|
 | PK3 | LED LD4 | Blue LED |
 
-**Available:** PK0-PK2, PK4-PK7
+**Available:** PK4–PK7
 
 ## SDRAM Pin Categories
 
@@ -224,7 +234,8 @@ SDNE0:   PH3   (Chip select)
 | Feature | Required Pins | Conflicts With |
 |---------|---------------|----------------|
 | SDRAM | PC0, PD0,1,8,9,10,14,15, PE0,1,7-15, PF0-5,11-15, PG0,1,4,5,8,15, PH2,3,8-15, PI0-7,9,10 | Any use of these pins |
-| LCD | PH7 | - (returned separately) |
+| LCD | PH7 (reset), PJ2 (DSI tearing effect) | - |
+| Microphones | PA4, PB3, PD6, PD12, PD13 | - ([`mics`](../src/mics.rs); PD12 only where SB6 is closed) |
 | Touch | PB8, PB9 (I2C), PC1 (INT) | - |
 | SDIO | PC8-12, PD2 | - |
 | USB FS | PA11, PA12 | - |
@@ -243,6 +254,8 @@ All on-board peripherals can coexist since their pins do not overlap:
 Nothing on this board conflicts! The BSP design ensures all on-board peripherals use non-overlapping pins.
 
 ## Usage Example (Embassy)
+
+`Board::try_new` takes the SDRAM pins, PH7, PJ2, PB8 and PB9 in one call, and hands back what it does not keep:
 
 ```rust
 use embassy_stm32f469i_disco::{Board, BoardHint};
@@ -267,18 +280,23 @@ let _tx = board.sdram_remainders.usart6_tx;
 
 ## Pin Summary
 
+Totals are the package's, as the chip definition of embassy-stm32 lists them for the
+STM32F469NI (159 GPIO pins: sixteen on each of A–I, ten on J, five on K). SDRAM and
+"other" are the tables above; the microphone pins are among "other".
+
 | Port | Total Pins | SDRAM | Other Used | Available |
 |------|-----------|-------|------------|-----------|
-| A | 16 | 0 | 5 (BTN, UART, USB) | 11 |
-| B | 16 | 0 | 2 (I2C) | 14 |
-| C | 16 | 1 | 6 (Touch, SDIO) | 9 |
-| D | 16 | 7 | 3 (SDIO, LED) | 6 |
+| A | 16 | 0 | 6 (button, USART1, USB, `I2S3_WS`) | 10 |
+| B | 16 | 0 | 3 (I2C, `I2S3_CK`) | 13 |
+| C | 16 | 1 | 6 (touch INT, SDIO) | 9 |
+| D | 16 | 7 | 6 (SDIO, LEDs, microphones) | 3 |
 | E | 16 | 11 | 0 | 5 |
 | F | 16 | 11 | 0 | 5 |
-| G | 16 | 6 | 3 (LED, UART) | 7 |
-| H | 16 | 10 | 1 (LCD) | 5 |
-| I | 12 | 10 | 0 | 2 |
-| K | 8 | 0 | 1 (LED) | 7 |
-| **Total** | **148** | **52** | **21** | **71** |
+| G | 16 | 6 | 3 (LED, USART6) | 7 |
+| H | 16 | 10 | 1 (LCD reset) | 5 |
+| I | 16 | 10 | 0 | 6 |
+| J | 10 | 0 | 1 (DSI TE) | 9 |
+| K | 5 | 0 | 1 (LED) | 4 |
+| **Total** | **159** | **56** | **27** | **76** |
 
-The SDRAM consumes 52 pins, leaving 96 pins for other uses (75 of which are on ports A-K).
+The SDRAM consumes 56 pins, 27 more carry what the board routes, and 76 of the package's 159 are free.

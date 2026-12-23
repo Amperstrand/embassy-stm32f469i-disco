@@ -51,8 +51,9 @@ pub const BIT_CLOCK_HZ: u32 = PLLI2S_HZ / I2S_DIVISION;
 pub const MIC_CLOCK_HZ: u32 = BIT_CLOCK_HZ / 2;
 /// Bits of the microphone a sample: 128 samples on the wire, two clocks a bit, both slots.
 pub const DECIMATION: usize = 64;
-/// Samples a second out of [`Microphones::read`].
-pub const SAMPLE_HZ: u32 = MIC_CLOCK_HZ / (DECIMATION / 2) as u32;
+/// Samples a second out of [`Microphones::read`]: the kept bits a second — one of every two
+/// on the wire, so the microphone's clock — over the kept bits a sample.
+pub const SAMPLE_HZ: u32 = Cic::samples_per_second(MIC_CLOCK_HZ, DECIMATION);
 
 /// Which half of every pair of samples on the wire is the microphone's data: 0 or 1. The
 /// strap on the board's L/R pin and the clock's phase together decide. On this bench's

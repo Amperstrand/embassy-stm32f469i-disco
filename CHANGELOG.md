@@ -7,7 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `mics::SAMPLE_HZ` was twice the rate the board reads: 39,062 for 19,531. The
+  decimator keeps one of every two bits on the wire and makes a sample of every
+  64 kept bits, so the rate is the microphone's clock over the decimation. It
+  is now `Cic::samples_per_second`, which names its unit, and a host test counts
+  a second of the microphone's bits through the decimator to 19,531. The board
+  had been saying it: on 2026-12-22 `mics` printed "39062 samples a second
+  expected" over 19,501–19,531 read, in 1,668 lines. With the fix it prints
+  "19531 samples a second expected", and the example warns when the rate it
+  reads is more than a twentieth from the one it expects.
+- `examples/mics` built its Goertzel bins from that constant, so the bins it
+  printed as 250 Hz to 4 kHz answered 125 Hz to 2 kHz. They are 250 Hz to 8 kHz
+  now, thirty-two on two lines.
+
 ### Documentation
+
+- `docs/microphones.md` says what the speaker test of 2026-12-21 showed. Its
+  sixteen bins sat at the floor — at 125 Hz to 2 kHz, not the 1 kHz it named —
+  and the volume was never raised: the script set it with `media volume`, not a
+  command on this phone (Android 13), and the phone's media volume read 0 of 15
+  the next day. The levels it quotes stand; the frequencies are the true ones.
+- `docs/PIN-CONSUMPTION.md`: its summary from the package's pins and the code's.
+  It totalled 148 pins, 52 of them SDRAM, with no port J; the STM32F469NI has
+  159 as embassy-stm32's chip definition lists them, `sdram_init!` names 56,
+  27 more carry what the board routes (the microphone pins and PJ2 among them),
+  and 76 are free. The document's own rows already summed to 56.
 
 - **The record of DSI reads says what runs have shown, and what they have not.**
   Three places in `AGENTS.md`, the README's known issue and two doc comments

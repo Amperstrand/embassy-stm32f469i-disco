@@ -84,6 +84,15 @@ impl Cic {
         }
         out
     }
+
+    /// The samples a second a decimator gives for `kept_bits_a_second` kept bits. With a
+    /// source that drives its data for half of each clock, as the IMP34DT05 does, the kept
+    /// bits come at the source's clock — not at the link's, which sees twice as many.
+    /// Panics (at compile time, for constants) if `decimation` is zero.
+    pub const fn samples_per_second(kept_bits_a_second: u32, decimation: usize) -> u32 {
+        assert!(decimation > 0, "no decimation");
+        kept_bits_a_second / decimation as u32
+    }
 }
 
 #[cfg(test)]
@@ -186,6 +195,26 @@ mod tests {
             }
         }
         assert_eq!(outs, 4);
+    }
+
+    #[test]
+    fn a_second_of_the_microphone_s_bits_makes_19531_samples() {
+        // One second as the board sees it: the microphone clocked at 1.25 MHz, each bit on
+        // the wire once with a floating line beside it — 2.5 million bits, 156,250 halfwords.
+        const MIC_CLOCK_HZ: u32 = 1_250_000;
+        assert_eq!(Cic::samples_per_second(MIC_CLOCK_HZ, DEC), 19_531);
+        let mut c = Cic::new(DEC, 0);
+        let mut outs = 0usize;
+        for _ in 0..(MIC_CLOCK_HZ * 2 / 16) {
+            if c.push(0).is_some() {
+                outs += 1;
+            }
+        }
+        // The first two outputs are the combs filling, and are not given out.
+        assert_eq!(
+            outs + 2,
+            Cic::samples_per_second(MIC_CLOCK_HZ, DEC) as usize
+        );
     }
 
     #[test]
