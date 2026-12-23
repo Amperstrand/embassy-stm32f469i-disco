@@ -126,6 +126,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The bench wrapper launched `run_hil.sh` two seconds after acquiring the
+  board's place, and the acquire re-attaches the ST-Link — so `run_hil.sh`'s
+  `probe-rs list` answered "No debug probe detected" while the probe listed
+  a minute later (2026-12-23, the first launch of the day's battery). The
+  wrapper now waits for the probe to be visible before it launches, as its
+  backup path already did. And `run_hil.sh`'s summary table drew a suite
+  skipped by name (`test_visual_interactive`, interactive) in the failure
+  colour while the totals and the report file said skipped; it says SKIP.
+
 - CI's `machete` job, red since the audit introduced it (#54, unnoticed
   through #55 — its output was cut off in a truncated watch): cargo-machete
   walks every Cargo.toml in the tree, including `usb-loadtest/`, which was

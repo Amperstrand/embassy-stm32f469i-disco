@@ -750,6 +750,11 @@ print_report() {
             local name="${r#*:}"
             if [ "$status" = "PASS" ]; then
                 echo -e "  ${GREEN}[PASS]${NC} $name"
+            elif [ "$status" = "SKIP" ]; then
+                # A suite skipped by name (interactive, nobody at the panel) is
+                # not a failure; before 2026-12-23 the table drew it red while
+                # the totals and the report file said otherwise.
+                echo -e "  ${YELLOW}[SKIP]${NC} $name"
             else
                 echo -e "  ${RED}[FAIL]${NC} $name"
             fi

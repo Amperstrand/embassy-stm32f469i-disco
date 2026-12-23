@@ -252,6 +252,16 @@ def main() -> int:
                 wait_for_probe()
                 note("backup done, probe visible")
 
+            if not info_only:
+                # The acquire re-attaches the ST-Link (it leaves the local bus and
+                # comes back through the place), and run_hil.sh's first act is
+                # `probe-rs list`: on 2026-12-23 that check ran inside the
+                # re-enumeration and answered "No debug probe detected" two
+                # seconds after the acquire, with the probe listed a minute
+                # later. The same race the backup path already waits out.
+                wait_for_probe()
+                note("probe visible to probe-rs")
+
             note(f"run_hil.sh {' '.join(hil_args) or '(all phases)'}")
             rc = subprocess.call(["./run_hil.sh", *hil_args], cwd=REPO_ROOT)
             note(f"run_hil.sh rc={rc}")
