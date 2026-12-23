@@ -425,6 +425,29 @@ board as well) — issue #51.
 Not run: anything a person must judge with eyes or a finger (#40); the camera was not
 on the bench.
 
+### Test Date: 2026-12-23 (the night) — the probe under `Auto`, seen
+
+Nobody at the panel; one hold on `f469-specter-film` through `tools/hil/bench.py`,
+signed `embassy-stm32f469i-disco#69~est=45m~run_hil --skip usb`, released by the
+wrapper. Tree `fae7c5d` (`v0.3.1` + #69). Report `hil-results/report_20261223_223101.txt`.
+
+| Phase | Result | Tests | Notes |
+|-------------|--------|-------|-------|
+| **Phase 1: embedded-test (`on_target`)** | PASS | 26/26 | |
+| **Phase 2 (RTT)** `extensive_hw_test` | PASS | 21/21 automated | its visual phase needs a person |
+| **Phase 2 (RTT)** `hw_diag` | PASS | **39/39** | the new `Panel Detected By Read`: `PANELDET probed=true controller=NT35510` — under `BoardHint::Auto` the panel is detected **by a read** |
+| **Phase 2 (RTT)** `board_blinky` | PASS | | built with `Auto` too |
+| **Phase 2 (RTT)** `panel_regs` | PASS | 1/1 | |
+
+Phase 3 (USB) was skipped: nothing in the change touches it.
+
+This answers the question #69 was filed for, and it could not be answered
+before because nothing could see it: a detection and a fallback both came back
+as `LcdController::Nt35510`, and the lines that told them apart were compiled
+out of the battery. The crate's `probe()` is another call from `panel_regs`'
+register reads — the same host, the same read loop — and this is the first run
+to show it answering since the loop was fixed in #67.
+
 ### Test Date: 2026-03-26
 
 Testing performed by the **micronuts** firmware (Amperstrand/micronuts), which depends on this BSP for display, SDRAM, and touch initialization. The BSP's own test suite is built but not yet run independently on hardware.
@@ -476,7 +499,7 @@ BSP's own test suite run independently on hardware via probe-rs.
 
 | Subsystem | Status | Notes |
 |-----------|--------|-------|
-| **DSI reads** | registers ANSWER; `Auto`'s probe NOT SHOWN | Register reads answer on the board since #67 (`v0.3.1`): `panel_regs`, the battery's fifth suite — `0A = 9c`, `0C = 07`, CASET `0000–01df`, PASET `0000–031f`. What failed before was not BTA/PHY timing alone: until #48 a read in video mode left the stream displaced, and from a37c9a0 (2026-12-22) to #67 the read loop exited before the panel could answer. **No run shows whether `BoardHint::Auto` now detects by a read or falls back:** `detect_panel` returns NT35510 either way, and says which only under the `defmt` feature, which the battery builds without (#69). Force the panel until it does. Writes were never affected. |
+| **DSI reads** | ANSWER — the registers, and `Auto`'s probe | Register reads answer on the board since #67 (`v0.3.1`): `panel_regs`, the battery's fifth suite — `0A = 9c`, `0C = 07`, CASET `0000–01df`, PASET `0000–031f`. **And the probe under `BoardHint::Auto` detects by a read:** `hw_diag` asserts it since #69 — `PANELDET probed=true controller=NT35510`, 39/39 on `fae7c5d` (2026-12-23). What failed before was not BTA/PHY timing alone: until #48 a read in video mode left the stream displaced, and from a37c9a0 (2026-12-22) to #67 the read loop exited before the panel could answer. A fallback is no longer silent: `Board::panel_detection()` answers `FellBack` and the battery fails. The sync package's record is its own. Writes were never affected. |
 | **RNG at 180MHz PLL** | PASS | 180MHz config: PLL1_Q=51.4MHz (wrong for USB/RNG). Fix: PLLSAI_Q=48MHz via `divq: Some(PllQDiv::DIV8)`, CK48MSEL routed via DCKCFGR (not DCKCFGR2 — that register does not exist on F469). See #27 (hardware-verified) |
 | **SDIO** | NOT TESTED | No microSD card testing. Out of scope for Cashu wallet use case. |
 
@@ -524,15 +547,21 @@ The BSP itself does NOT apply this filter — consumers must implement their own
 DSI command-mode reads — used for panel auto-detection — failed with
 "DSI read error". DSI writes were never affected.
 
-**Shown on this board by runs (2026-12-23, `v0.3.1`):** the register reads
-answer — `panel_regs`, the battery's fifth suite, reads `0A = 9c`, `0C = 07`,
-CASET `0000–01df`, PASET `0000–031f`. **Shown by no run since:** whether
-`BoardHint::Auto` detects by that read or falls back — `detect_panel` returns
-NT35510 either way, and says which only under the `defmt` feature, which the
-battery builds without (#69).
+**Shown on this board by runs (2026-12-23):** the register reads answer —
+`panel_regs`, the battery's fifth suite, reads `0A = 9c`, `0C = 07`, CASET
+`0000–01df`, PASET `0000–031f` — **and the probe under `BoardHint::Auto`
+detects by them.** `hw_diag`, built with `Auto`, asserts it (#69):
+`PANELDET probed=true controller=NT35510`, `Panel Detected By Read: PASS`,
+39/39 on `fae7c5d`.
 
-**Until it is shown:** `BoardHint::ForceNt35510` skips the probe; `Auto` tries
-three times and falls back to NT35510 without a word to the caller.
+**How it is seen:** `Board::panel_detection()` (and `DisplayCtrl`'s) answers
+`Probed(controller)`, `FellBack { attempts, first_mismatch }` or
+`Forced(controller)`. Until #69 a detection and a fallback both came back as
+`LcdController::Nt35510`, to the caller and to the battery alike. If the probe
+stops answering again, `hw_diag` fails and says what the panel answered.
+
+`BoardHint::ForceNt35510` still skips the probe — for a board whose panel is
+known, or a host that must not read in video mode (`docs/known-issues.md`).
 
 ### probe-rs Breaks USB Enumeration
 
@@ -712,9 +741,10 @@ fire before the panel answered (#67). Writes were never affected.
 
 **Affected:** embassy BSP#15, stm32f469i-disc#12
 **State (2026-12-23):** on this package's board the register reads answer
-(`panel_regs`, `v0.3.1`); whether `Auto` detects by them is not shown (#69).
-The sync package's record is its own.
-**Until shown:** Use `BoardHint::ForceNt35510` to skip probe.
+(`panel_regs`, `v0.3.1`), and `Auto` detects by them — asserted by `hw_diag`
+since #69. The sync package's record is its own.
+**If a probe fails on this package:** `Board::panel_detection()` says so
+(`FellBack`) and the battery fails; force the panel while it is looked into.
 **Reference:** stm32f469i-disc#12
 
 ### memory.x Wrong Flash/RAM Sizes (3 projects)

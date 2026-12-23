@@ -57,8 +57,10 @@ pub enum BoardHint {
     /// Probe the panel via DSI reads and fall back to NT35510 on failure.
     /// How it went is [`panel_detection`](crate::DisplayCtrl::panel_detection).
     Auto,
-    /// Skip probe, assume NT35510. Recommended while [`BoardHint::Auto`]'s
-    /// outcome cannot be seen (#69): a detection and a fallback look alike.
+    /// Skip probe, assume NT35510 — for a board whose panel is known, or a
+    /// host that must not read in video mode. `Auto` detects on the
+    /// STM32F469I-DISCO (the board package's `hw_diag` asserts it); what a
+    /// probe answered is [`panel_detection`](crate::DisplayCtrl::panel_detection).
     ForceNt35510,
     /// Skip probe, assume OTM8009A.
     ForceOtm8009a,
