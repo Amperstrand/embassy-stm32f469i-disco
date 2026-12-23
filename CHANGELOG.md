@@ -262,6 +262,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- `docs/panel-cam.md` gains "When the camera returns": the owner's order of
+  2026-12-23 — the regression re-run of the 2026-12-21 battery first, as the
+  proof that #52–#61 preserved what was measured; then the calibration report,
+  software only — scrcpy for the frames, OpenCV for a lens calibration and
+  ArUco tags drawn by the firmware as a self-calibrating target, scipy for
+  the tear and PWM spectra, colour-science for the ramps — and what none of
+  it buys (absolute luminance; the panel's pixel pitch).
+
 - `docs/research/`: the two reports behind this branch, every claim quoted
   from its source (the org's greatspectations practice): the 2026-12-21
   display-testing survey whose plan the camera bench and the pattern examples
