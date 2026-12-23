@@ -12,11 +12,11 @@ use embedded_hal::delay::DelayNs;
 #[cfg(feature = "defmt")]
 use stm32_metapac::LTDC;
 
-use crate::dsi::{configure_dsi_host, DsiHostAdapter};
+use crate::dsi::{configure_dsi_host, configure_dsi_video_timing, DsiColor, DsiHostAdapter};
 use crate::framebuffer::framebuffer_from_bytes;
 use crate::framebuffer::FramebufferView;
 use crate::ltdc::{configure_ltdc, configure_ltdc_layer};
-use crate::panel::{detect_panel, init_panel, BoardHint, LcdController};
+use crate::panel::{detect_panel, init_panel, panel_timing, BoardHint, LcdController};
 pub use crate::sdram::{SdramCtrl, SDRAM_SIZE_BYTES};
 
 #[cfg(feature = "defmt")]
@@ -53,7 +53,7 @@ pub trait DisplayFormat: Copy + 'static {
     fn ltdc_pf() -> u8;
 
     /// DSI color coding byte.
-    fn dsi_color_coding() -> u8;
+    fn dsi_color() -> DsiColor;
 
     /// NT35510 color format enum variant.
     fn nt35510_color_format() -> nt35510::ColorFormat;
@@ -84,8 +84,8 @@ impl DisplayFormat for Argb8888 {
         0
     }
 
-    fn dsi_color_coding() -> u8 {
-        0x05
+    fn dsi_color() -> DsiColor {
+        DsiColor::Rgb888
     }
 
     fn nt35510_color_format() -> nt35510::ColorFormat {
@@ -122,8 +122,8 @@ impl DisplayFormat for Rgb565 {
         2
     }
 
-    fn dsi_color_coding() -> u8 {
-        0x00
+    fn dsi_color() -> DsiColor {
+        DsiColor::Rgb565Config1
     }
 
     fn nt35510_color_format() -> nt35510::ColorFormat {
@@ -275,7 +275,19 @@ impl<'d, F: DisplayFormat> DisplayCtrl<'d, F> {
 
         let mut ltdc = Ltdc::new(ltdc);
         let mut dsi = dsihost::DsiHost::new(dsi_host, dsi_te);
-        configure_dsi_host(&mut dsi, orientation, F::dsi_color_coding())?;
+
+        // The panel the bring-up configures for. A forced hint knows it; Auto
+        // configures for the board's default (the NT35510) and detects after
+        // the host is up — and if the board answers as the other panel, the
+        // timing is rewritten then, with the host stopped.
+        let configured_for = match hint {
+            BoardHint::ForceNt35510 => LcdController::Nt35510,
+            BoardHint::ForceOtm8009a => LcdController::Otm8009a,
+            BoardHint::Auto => LcdController::Nt35510,
+        };
+        let timing = panel_timing(configured_for, orientation);
+        configure_dsi_host(&mut dsi)?;
+        configure_dsi_video_timing(&timing.ltdc, F::dsi_color(), timing.null_packet_size);
 
         #[cfg(feature = "defmt")]
         defmt::info!("DC::new: dsi init done (not yet enabled)");
@@ -292,7 +304,7 @@ impl<'d, F: DisplayFormat> DisplayCtrl<'d, F> {
             None
         };
         let fb_addr = fb_slice.as_mut_ptr() as u32;
-        configure_ltdc(&mut ltdc, orientation);
+        configure_ltdc(&mut ltdc, &timing.ltdc);
 
         #[cfg(feature = "defmt")]
         defmt::info!("DC::new: ltdc init done");
@@ -303,16 +315,36 @@ impl<'d, F: DisplayFormat> DisplayCtrl<'d, F> {
 
         let controller = match hint {
             BoardHint::ForceOtm8009a => LcdController::Otm8009a,
-            _ => detect_panel(&mut DsiHostAdapter::new(&mut dsi), hint),
+            BoardHint::ForceNt35510 => LcdController::Nt35510,
+            BoardHint::Auto => detect_panel(&mut DsiHostAdapter::new(&mut dsi), hint),
         };
 
         #[cfg(feature = "defmt")]
         defmt::info!("DC::new: detect_panel done");
 
+        // Auto found the other panel than the timing was configured for: stop
+        // the host — the wrapper stays, as the read-resync's stop/start is
+        // board-proven to leave it whole — write the right timing and the LTDC
+        // side of it, and start the host again. The panel is still blank; its
+        // vendor init is what comes next. Never board-run (issue #51), like
+        // every path that reaches the OTM8009A.
+        if controller != configured_for {
+            #[cfg(feature = "defmt")]
+            defmt::info!(
+                "DC::new: the panel is not what was configured for, reconfiguring the timing"
+            );
+            dsi.disable();
+            let timing = panel_timing(controller, orientation);
+            configure_dsi_video_timing(&timing.ltdc, F::dsi_color(), timing.null_packet_size);
+            configure_ltdc(&mut ltdc, &timing.ltdc);
+            dsi.enable();
+            block_for(Duration::from_millis(120));
+        }
+
         #[cfg(feature = "defmt")]
         defmt::info!("DC::new: GCR before panel = {:08x}", LTDC.twcr().read().0);
 
-        init_panel::<F>(&mut dsi, controller, orientation)?;
+        init_panel(controller, &mut dsi, F::dsi_color(), orientation)?;
 
         #[cfg(feature = "defmt")]
         defmt::info!("DC::new: GCR={:08x}", LTDC.twcr().read().0);

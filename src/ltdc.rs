@@ -1,43 +1,18 @@
 //! LTDC timing and layer configuration helpers.
 
-use embassy_stm32::ltdc::Ltdc;
+use embassy_stm32::ltdc::{Ltdc, LtdcConfiguration, PolarityActive, PolarityEdge};
 use embassy_stm32::peripherals;
 use stm32_metapac::LTDC;
 
-use crate::display::{DisplayFormat, DisplayOrientation, FB_HEIGHT, FB_WIDTH};
+use crate::display::{DisplayFormat, DisplayOrientation};
 
-// ST's timing for the NT35510 panel of the disco board (the nt35510 crate calls it the
-// Frida 3K138), verbatim: NT35510_480X800_HSYNC 2, HBP 34, HFP 34, VSYNC 120, VBP 150,
-// VFP 150 (stm32-nt35510, nt35510.h L145-L151; used by the disco board file,
-// stm32469i_discovery_lcd.c L254-L259 at ec051de). Landscape is the same numbers with H and
-// V swapped (nt35510.h L157-L162). Linux's panel-novatek-nt35510 has the same horizontal
-// values for its video-mode panel, and smaller vertical ones. The nt35510 crate carries
-// these numbers as `PanelTiming::PORTRAIT_DSI`. A frame is 550 px x 1220 lines: at the
-// 27.429 MHz pixel clock, 27,429,000 / 671,000 = 40.9 Hz.
-//
-// Not `nt35510::PanelTiming::STANDARD_PORTRAIT` (V_SYNC 1, V_BP 15, V_FP 16), which the
-// sync BSP uses: in DSI video mode that timing crops the top rows — "LTDC starts emitting
-// active pixels before the panel's vertical active window opens" (the crate's own account).
-// The pixel clock is no difference between them: ST's and the sync BSP's both are 27.429
-// MHz; 54.857 MHz is PLLSAI's output before its division by 2.
-pub(crate) const H_SYNC: u16 = 2;
-pub(crate) const H_BACK_PORCH: u16 = 34;
-pub(crate) const H_FRONT_PORCH: u16 = 34;
-pub(crate) const V_SYNC: u16 = 120;
-pub(crate) const V_BACK_PORCH: u16 = 150;
-pub(crate) const V_FRONT_PORCH: u16 = 150;
+// The timing the functions below take is the [`crate::DsiPanel`] trait's, in the
+// `LtdcConfiguration` its `ltdc_config()` builds: one source of truth, the panel's
+// own. The NT35510's numbers, their story and their citations live with its impl
+// (panel/nt35510.rs); the OTM8009A's with its own (panel/otm8009a.rs) — ST's board
+// file picks per panel, and the two panels' vertical timings differ.
 
-pub(crate) const H_SYNC_LANDSCAPE: u16 = 120;
-pub(crate) const H_BACK_PORCH_LANDSCAPE: u16 = 150;
-pub(crate) const H_FRONT_PORCH_LANDSCAPE: u16 = 150;
-pub(crate) const V_SYNC_LANDSCAPE: u16 = 2;
-pub(crate) const V_BACK_PORCH_LANDSCAPE: u16 = 34;
-pub(crate) const V_FRONT_PORCH_LANDSCAPE: u16 = 34;
-
-pub(crate) fn configure_ltdc(
-    ltdc: &mut Ltdc<'_, peripherals::LTDC>,
-    orientation: DisplayOrientation,
-) {
+pub(crate) fn configure_ltdc(ltdc: &mut Ltdc<'_, peripherals::LTDC>, config: &LtdcConfiguration) {
     use stm32_metapac::ltdc::vals::{Depol, Hspol, Pcpol, Vspol};
 
     let (
@@ -49,35 +24,45 @@ pub(crate) fn configure_ltdc(
         v_front_porch,
         fb_width,
         fb_height,
-    ) = match orientation {
-        DisplayOrientation::Portrait => (
-            H_SYNC,
-            H_BACK_PORCH,
-            H_FRONT_PORCH,
-            V_SYNC,
-            V_BACK_PORCH,
-            V_FRONT_PORCH,
-            FB_WIDTH,
-            FB_HEIGHT,
-        ),
-        DisplayOrientation::Landscape => (
-            H_SYNC_LANDSCAPE,
-            H_BACK_PORCH_LANDSCAPE,
-            H_FRONT_PORCH_LANDSCAPE,
-            V_SYNC_LANDSCAPE,
-            V_BACK_PORCH_LANDSCAPE,
-            V_FRONT_PORCH_LANDSCAPE,
-            FB_HEIGHT,
-            FB_WIDTH,
-        ),
-    };
+    ) = (
+        config.h_sync,
+        config.h_back_porch,
+        config.h_front_porch,
+        config.v_sync,
+        config.v_back_porch,
+        config.v_front_porch,
+        config.active_width,
+        config.active_height,
+    );
+
+    // The board's proven GCR values, now carried by the panel trait's polarity
+    // constants (whose HSYNC/VSYNC/DE are ACTIVE_HIGH/HIGH/LOW and the pixel
+    // clock RISING_EDGE on both panels the board carries).
+    let (hspol, vspol, depol, pcpol) = (
+        match config.h_sync_polarity {
+            PolarityActive::ActiveLow => Hspol::ACTIVE_LOW,
+            PolarityActive::ActiveHigh => Hspol::ACTIVE_HIGH,
+        },
+        match config.v_sync_polarity {
+            PolarityActive::ActiveLow => Vspol::ACTIVE_LOW,
+            PolarityActive::ActiveHigh => Vspol::ACTIVE_HIGH,
+        },
+        match config.data_enable_polarity {
+            PolarityActive::ActiveLow => Depol::ACTIVE_LOW,
+            PolarityActive::ActiveHigh => Depol::ACTIVE_HIGH,
+        },
+        match config.pixel_clock_polarity {
+            PolarityEdge::FallingEdge => Pcpol::FALLING_EDGE,
+            PolarityEdge::RisingEdge => Pcpol::RISING_EDGE,
+        },
+    );
 
     ltdc.disable();
     LTDC.gcr().modify(|w| {
-        w.set_hspol(Hspol::ACTIVE_HIGH);
-        w.set_vspol(Vspol::ACTIVE_HIGH);
-        w.set_depol(Depol::ACTIVE_LOW);
-        w.set_pcpol(Pcpol::RISING_EDGE);
+        w.set_hspol(hspol);
+        w.set_vspol(vspol);
+        w.set_depol(depol);
+        w.set_pcpol(pcpol);
     });
     LTDC.sscr().modify(|w| {
         w.set_hsw(h_sync - 1);
