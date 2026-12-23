@@ -43,6 +43,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- `docs/known-issues.md`: the DSI-reads account stood twice, the second copy
+  still telling the reader to wrap each read in a stop and a restart that
+  `DsiHostAdapter::read` has done by itself since #48. The second is gone; the
+  first says what RM0386 §18.9.4 asks of a read in video mode, and what it does
+  not say of a read with no time at all. Two entries that were only elsewhere
+  or nowhere: the tearing-effect input, wired and not read (`TESRC` is never
+  written); and the one board whose SB6 is open, which is why `MicClock::Timer`
+  exists and `MicClock::FromPin` has never run.
 - `docs/microphones.md` says what the speaker test of 2026-12-21 showed. Its
   sixteen bins sat at the floor — at 125 Hz to 2 kHz, not the 1 kHz it named —
   and the volume was never raised: the script set it with `media volume`, not a
