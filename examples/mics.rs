@@ -2,10 +2,10 @@
 //! and the link say what they hold; then, every eighth of a second, the log gives the
 //! sample rate, how many of the raw samples were ones (half, for a microphone in silence;
 //! all or none for one with no clock), the quietest and loudest sample, a spectrum of
-//! sixteen bins from 250 Hz to 4 kHz in decibels under full scale (a tone from the phone
-//! lights its bin; this bench's phone lying face-down on the board gets none of it to the
-//! microphone, but its vibration motor does: −41 dBFS against a −67 floor, 2026-12-21),
-//! and a window of the raw bits.
+//! thirty-two bins from 250 Hz to 8 kHz on two lines, in decibels under full scale (a tone
+//! lights its bin: the phone's vibration motor against the board lit the lowest at −41 dBFS
+//! against a −67 floor, 2026-12-21), a warning when the rate read differs from the rate
+//! expected by more than a twentieth, and a window of the raw bits.
 //!
 //! ```text
 //! cargo run --release --target thumbv7em-none-eabihf --example mics
@@ -34,7 +34,7 @@ static DMA_BUF: StaticCell<[u16; 64]> = StaticCell::new();
 
 /// Samples a block for the spectrum: 512 is 26 ms.
 const BLOCK: usize = 512;
-/// The bins: (k + 1) × 250 Hz.
+/// The bins a line of the spectrum has: (k + 1) × 250 Hz, sixteen to a line, two lines.
 const BINS: usize = 16;
 
 #[embassy_executor::main]
@@ -84,10 +84,23 @@ async fn main(_spawner: Spawner) {
                 hi,
                 mean
             );
+            let rate = seen.samples as u64 * 1_000_000 / micros;
+            if rate.abs_diff(SAMPLE_HZ as u64) * 20 > SAMPLE_HZ as u64 {
+                warn!(
+                    "{} samples/s read where {} were expected: the bins are not at their frequencies",
+                    rate, SAMPLE_HZ
+                );
+            }
+            let half = (blocks / 20) % 2;
             info!(
-                "  half {}: spectrum, 250 Hz to 4 kHz: {}",
-                (blocks / 20) % 2,
-                spectrum(&block).as_str()
+                "  half {}: 250 Hz to 4 kHz:   {}",
+                half,
+                spectrum(&block, 0).as_str()
+            );
+            info!(
+                "  half {}: 4.25 kHz to 8 kHz: {}",
+                half,
+                spectrum(&block, BINS).as_str()
             );
             if blocks.is_multiple_of(2) {
                 // the wire behind a sample: its ones (about half), and six halfwords as hex
@@ -105,12 +118,12 @@ async fn main(_spawner: Spawner) {
     }
 }
 
-/// Sixteen bins by Goertzel, each the amplitude of a sine at that frequency in decibels
-/// under full scale: (k + 1) × 250 Hz before the microphone's clock is what it is.
-fn spectrum(block: &[i16; BLOCK]) -> heapless::String<96> {
+/// Sixteen bins by Goertzel from bin `first`, each the amplitude of a sine at (k + 1) × 250 Hz
+/// at [`SAMPLE_HZ`], in decibels under full scale.
+fn spectrum(block: &[i16; BLOCK], first: usize) -> heapless::String<96> {
     let w = 2.0 * core::f32::consts::PI / SAMPLE_HZ as f32;
     let mut out = heapless::String::new();
-    for k in 0..BINS {
+    for k in first..first + BINS {
         let f = (k as f32 + 1.0) * 250.0;
         let coeff = 2.0 * (f * w).cos();
         let (mut s1, mut s2) = (0f32, 0f32);

@@ -44,17 +44,27 @@ structure and no sound — which is what the first hour of 2026-12-21 saw.
 
 - The link: 19,531 samples a second as designed (19,515–19,535 read); the raw wire 498–499
   ones per thousand.
-- The noise floor: about **−80 dBFS a bin** (39 Hz), which is a 64-dB-SNR part's noise
+- The noise floor: about **−80 dBFS a bin** (a 512-sample bin, 38 Hz wide), which is a 64-dB-SNR part's noise
   spread over its band — the IMP34DT05's figure. The lowest bins carry a slow wander
   (a DC offset that differs between boots, within ±160).
 - **The microphone answers a mechanical input**: the phone's vibration motor against the
-  board put the 250-Hz bin at **−41 dBFS** against a −67 floor, decaying as the motor
-  stopped. So the path is acoustic-mechanical and alive.
-- **Not heard: a 1-kHz tone from the phone's speaker** at volume 14 of 15, with Android's
-  audio HAL reporting the speaker active: −90 dBFS at 1 kHz, under the floor. The phone
-  lies face-down on the board for the camera; its speakers fire away from it. Whether the
-  microphone's port is shadowed by the phone's body or the speaker is quiet is not settled
-  here: a person at the bench with the phone's speaker held to the board settles it.
+  board put the lowest bin at **−41 dBFS** against a −67 floor, decaying as the motor
+  stopped. So the path is acoustic-mechanical and alive. (That bin was 125 Hz; the example
+  then printed it as 250 Hz — see the next item.)
+- **A tone from the phone's speaker was not heard — and that test proved less than it
+  looked.** Its tone was a 1-kHz sine, and the example computed its bins for twice the
+  sample rate: `SAMPLE_HZ` was 39,062 where the board read 19,531, so the bin it called
+  1 kHz answered 500 Hz, and its sixteen bins covered 125 Hz to 2 kHz. All sixteen sat at
+  the floor, −71 to −110 dBFS, with Android's audio HAL reporting the speaker active: no
+  tone in that band reached the microphone. And the volume was never raised: the script
+  set it with `media volume --set 14`, a command this phone does not have (Android 13:
+  `media: inaccessible or not found`; the script discarded the answer), and the phone's
+  media volume read 0 of 15 the next day. As far as Android's state shows, the tone was at
+  the lowest step. The phone lay face-down on the board; its speakers fire away from it.
+  Nothing here says whether the speaker reaches the microphone: that waits for a person at
+  the bench, the volume set with `cmd media_session volume --stream 3 --set N` and read
+  back with `--get`. Fixed 2026-12-22: `SAMPLE_HZ` is the kept bits a second over the
+  decimation (19,531), from a function of the decimator's that a host test counts out.
 - [`mics_line`]: with the clock running, PD6 reads 48 % high with no pull, a pull-up or a
   pull-down alike — a driving output; with the clock stopped it follows the pull — the
   output is high-impedance, so "all zeros without a clock" was a floating line, not a

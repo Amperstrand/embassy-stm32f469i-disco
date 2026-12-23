@@ -7,17 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `mics::SAMPLE_HZ` was twice the rate the board reads: 39,062 for 19,531. The
+  decimator keeps one of every two bits on the wire and makes a sample of every
+  64 kept bits, so the rate is the microphone's clock over the decimation. It
+  is now `Cic::samples_per_second`, which names its unit, and a host test counts
+  a second of the microphone's bits through the decimator to 19,531. The board
+  had been saying it: on 2026-12-22 `mics` printed "39062 samples a second
+  expected" over 19,501–19,531 read, in 1,668 lines. With the fix it prints
+  "19531 samples a second expected", and the example warns when the rate it
+  reads is more than a twentieth from the one it expects.
+- `examples/mics` built its Goertzel bins from that constant, so the bins it
+  printed as 250 Hz to 4 kHz answered 125 Hz to 2 kHz. They are 250 Hz to 8 kHz
+  now, thirty-two on two lines.
+
 ### Documentation
 
-- **The record of DSI reads says what runs have shown, and what they have not.**
-  Three places in `AGENTS.md`, the README's known issue and two doc comments
-  still read "FAIL — BTA/PHY timing" beside the ledger that says the panel
-  answers again (#67). They say now: the register reads answer on the board
-  (`panel_regs`, `v0.3.1`); no run shows whether `BoardHint::Auto` detects by
-  a read or falls back, because a detection and a fallback both yield NT35510
-  and the battery builds without the lines that tell them apart (#69). Found
-  in the review of nt35510#6, whose crate docs restate this record.
-
+- `docs/microphones.md` says what the speaker test of 2026-12-21 showed. Its
+  sixteen bins sat at the floor — at 125 Hz to 2 kHz, not the 1 kHz it named —
+  and the volume was never raised: the script set it with `media volume`, not a
+  command on this phone (Android 13), and the phone's media volume read 0 of 15
+  the next day. The levels it quotes stand; the frequencies are the true ones.
 ## [0.3.1] - 2026-12-23
 
 ### Added
