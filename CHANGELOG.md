@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The camera tools (`tools/panel-cam`), found by tests on inputs whose truth is known:
+  - `panelmeasure.frame_quad` had never read the panel's frame aright — left and top at
+    the line 10 px in, right and bottom some 40 px outside it (31 px at the corners on a
+    photograph whose corners were known). It reads each line by the centre of its light,
+    fits the sides, and returns the corners unrounded: within 0.05 px of the truth at the
+    bench's two zooms, blurred and noisy.
+  - `panelmeasure.rectify` was rectified by PIL's `Image.transform`, which places a
+    magnified line by the fraction of its position: 0.08–0.20 px out at 1.3 times, more
+    than a pixel at 3.4 (Pillow 10.2). It resamples exactly now (`panelmeasure.warp`).
+  - `panelbench.gratings` took the tallest spectral bin for the period, and a line
+    train's harmonics are as tall as its fundamental: `across` at 8 and 16 px read 4.0 on
+    the render. The lowest strong peak of which the others are harmonics is taken.
+
+- `mics::SAMPLE_HZ` was twice the rate the board reads: 39,062 for 19,531. The
+  decimator keeps one of every two bits on the wire and makes a sample of every
+  64 kept bits, so the rate is the microphone's clock over the decimation. It
+  is now `Cic::samples_per_second`, which names its unit, and a host test counts
+  a second of the microphone's bits through the decimator to 19,531. The board
+  had been saying it: on 2026-12-22 `mics` printed "39062 samples a second
+  expected" over 19,501–19,531 read, in 1,668 lines. With the fix it prints
+  "19531 samples a second expected", and the example warns when the rate it
+  reads is more than a twentieth from the one it expects.
+- `examples/mics` built its Goertzel bins from that constant, so the bins it
+  printed as 250 Hz to 4 kHz answered 125 Hz to 2 kHz. They are 250 Hz to 8 kHz
+  now, thirty-two on two lines.
+
+### Added
+
+- `tools/panel-cam/tests`: 26 tests of the camera tools without a camera — every measure
+  on its own render, and the geometry on photographs made from the renders at known
+  places. Run in CI by the `hil-screens` job after it writes the renders.
+
+### Documentation
+
+- `docs/known-issues.md`: the DSI-reads account stood twice, the second copy
+  still telling the reader to wrap each read in a stop and a restart that
+  `DsiHostAdapter::read` has done by itself since #48. The second is gone; the
+  first says what RM0386 §18.9.4 asks of a read in video mode, and what it does
+  not say of a read with no time at all. Two entries that were only elsewhere
+  or nowhere: the tearing-effect input, wired and not read (`TESRC` is never
+  written); and the one board whose SB6 is open, which is why `MicClock::Timer`
+  exists and `MicClock::FromPin` has never run.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added
@@ -43,14 +88,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
-- `docs/known-issues.md`: the DSI-reads account stood twice, the second copy
-  still telling the reader to wrap each read in a stop and a restart that
-  `DsiHostAdapter::read` has done by itself since #48. The second is gone; the
-  first says what RM0386 §18.9.4 asks of a read in video mode, and what it does
-  not say of a read with no time at all. Two entries that were only elsewhere
-  or nowhere: the tearing-effect input, wired and not read (`TESRC` is never
-  written); and the one board whose SB6 is open, which is why `MicClock::Timer`
-  exists and `MicClock::FromPin` has never run.
 - `docs/microphones.md` says what the speaker test of 2026-12-21 showed. Its
   sixteen bins sat at the floor — at 125 Hz to 2 kHz, not the 1 kHz it named —
   and the volume was never raised: the script set it with `media volume`, not a
