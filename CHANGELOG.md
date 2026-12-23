@@ -116,6 +116,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- CI's `machete` job, red since the audit introduced it (#54, unnoticed
+  through #55 — its output was cut off in a truncated watch): cargo-machete
+  walks every Cargo.toml in the tree, including `usb-loadtest/`, which was
+  neither a workspace member nor excluded. It was right that
+  `embassy-sync` is unused there (removed) and wrong about `cortex-m` and
+  `cortex-m-rt`: neither is named in the source, but one is the reset
+  handler and vector table a no_std binary links and the other the
+  critical section the executor runs on — both now in the manifest's
+  `[package.metadata.cargo-machete] ignored`, which is what that section
+  is for. `usb-loadtest/` is excluded from the workspace and is its own
+  workspace root with its lock committed, as #33's comment asked; and the
+  root's `.cargo/config.toml` link-arg flags moved from a
+  cfg(all(target_arch = "arm")) section onto the eabihf target they were
+  always for — cargo concatenates target rustflags from every config on
+  the way up, and the cfg section had been riding `defmt.x` and
+  `embedded-test.x` into the rig's soft-float builds since December, where
+  the linker could not find them. The rig builds again.
+
+- `docs/known-issues.md`'s panel auto-detection workaround still showed the
+  pre-0.2.0 `DisplayCtrl::new(p.DSI, p.LTDC, &sdram, …)` — the deprecated
+  panicking constructor with the wrong signature and the wrong peripheral
+  names, exactly what a reader would paste and then fail to compile. It now
+  shows `DisplayCtrl::try_new(framebuffer, p.LTDC, p.DSIHOST, p.PJ2, p.PH7, …)`
+  with the SDRAM that owns the framebuffer, as the examples do. Closes #32.
+
 - `run_hil.sh` finds each USB example's port by the VID:PID its own descriptor
   names (`c0de:cafe` for the echo, `16c0:27dd` for the stress), waits for it to
   enumerate, and when nothing answers lists the host's ACM devices by name. It

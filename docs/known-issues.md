@@ -56,11 +56,21 @@ that a read can never move the picture *between* the read and the restart.
 **Workaround:** Use `BoardHint::ForceNt35510` or `BoardHint::ForceOtm8009a` to skip the probe and use a known panel type.
 
 ```rust
-// Async BSP
+// The Board facade: display, touch, LEDs, button and the boot BIST in one call
 let mut board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
 
-// Sync BSP
-let display = DisplayCtrl::new(p.DSI, p.LTDC, &sdram, BoardHint::ForceNt35510);
+// DisplayCtrl directly, with the SDRAM as the framebuffer
+let mut sdram = embassy_stm32f469i_disco::sdram_init!(p);
+let framebuffer = sdram.into_bytes();
+let mut display = embassy_stm32f469i_disco::DisplayCtrl::try_new(
+    framebuffer,
+    p.LTDC,
+    p.DSIHOST,
+    p.PJ2, // the panel's tear-effect line
+    p.PH7, // the panel's reset
+    BoardHint::ForceNt35510,
+)
+.expect("display init");
 ```
 
 ## FT6X06 Phantom Touches
