@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-23
+
 ### Added
 
 - `run_hil.sh --rtt LIST`: phase 2 over any examples, each judged by the RTT line

@@ -238,6 +238,7 @@ Tests: `usb_init`, `usb_cdc_init`, `usb_cdc_echo`. The echo test requires the ho
 
 | Commit | Branch | Notes |
 |--------|--------|-------|
+| `v0.3.1` | `main` | The fix of `v0.3.0`'s one regression — every DCS read was unreadable (#67) — with `panel_regs` the battery's fifth suite; board-run 32/32 on `d774058` (Test Date: 2026-12-23, the evening). Pin it: `tag = "v0.3.1"`. Consumers that force the panel are unaffected by the regression and may stay on `v0.3.0`; any that read, or use `BoardHint::Auto`, take `v0.3.1`. |
 | `v0.3.0` | `main` | The 2026-12-23 release, and the first tag: the camera bench, the microphones, the datasheet audit, `DsiPanel` (upstream's trait by shape). Board-run the same day, 31/31 through the wrapper, on the candidate tree (Test Date: 2026-12-23). Pin it: `tag = "v0.3.0"`. |
 | `40f17e5` | `main` | BSP production pass complete: Board::try_new, EdgeFilter::default, DsiTimeout split, SDRAM soundness, example hygiene. All code changes done; HIL pending. |
 | `4278bbd` | `main` | All examples migrated to clock presets, DsiHostCtrlIo casing fix |
