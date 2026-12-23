@@ -80,6 +80,10 @@ Options:
   --skip PHASE    Skip a phase
   --interactive   Run the suites that need a person at the panel
   --json          Output JSON results to stdout (logs to stderr)
+  --rtt LIST     Phase 2 over these examples instead of the battery's four:
+                  name[=REGEX],... — REGEX, the RTT line that proves the example
+                  ran (an example with no TEST lines owes one); default 60 s each
+                  (a REGEX cannot contain a comma; the list is comma-separated)
   --find          Accepted; finding by VID:PID is what the runner does by default
   --port PORT     USB serial port (default: found by the example's own VID:PID)
   --list          List available phases and test names
@@ -112,11 +116,12 @@ do_list() {
     echo "  uart_init, uart_tx_byte, uart_tx_multi_byte,"
     echo "  dma_64b, dma_4096b, dma_repeated"
     echo ""
-    echo "Phase 2: RTT Example Tests (4 suites)"
+    echo "Phase 2: RTT Example Tests (5 suites)"
     echo "  extensive_hw_test (~39 tests, comprehensive hardware test)"
     echo "  hw_diag (~38 tests, on-screen diagnostics)"
     echo "  board_blinky (smoke test, LED blink)"
     echo "  test_visual_interactive (8 tests, interactive display+touch, 10min timeout)"
+    echo "  panel_regs (DCS reads, judged by their proof line: PANELREG .. = <hex>)"
     echo ""
     echo "Phase 3: USB CDC Tests (2 suites)"
     echo "  usb_cdc_echo (async_cdc_minimal, st-flash + serial)"
@@ -416,6 +421,13 @@ print(json.dumps(tests))" 2>/dev/null || echo "$JSON_RTT_TESTS")
             wait "$pid" 2>/dev/null
             break
         fi
+        if [ -n "${RTT_PROOF[$example]:-}" ] \
+            && grep -qE "${RTT_PROOF[$example]}" "$log_file" 2>/dev/null; then
+            sleep 2
+            kill "$pid" 2>/dev/null
+            wait "$pid" 2>/dev/null
+            break
+        fi
         # The extensive suite's visual phase draws a pattern and then waits,
         # silently, for a person to confirm what the panel shows. Headless,
         # the automated phases are what can be judged: once the first draw
@@ -445,69 +457,83 @@ print(json.dumps(tests))" 2>/dev/null || echo "$JSON_RTT_TESTS")
         return 1
     fi
 
-    # Parse results
     local passed=0
     local failed=0
-    local total=0
-
-    while IFS= read -r line; do
-        if echo "$line" | grep -qP 'TEST\s+\S+:\s+PASS'; then
-            passed=$((passed + 1))
-        elif echo "$line" | grep -qP 'TEST\s+\S+:\s+FAIL'; then
-            failed=$((failed + 1))
-        fi
-    done < "$log_file"
-    total=$((passed + failed))
-
-    # Prefer SUMMARY line if present
-    local summary_match
-    summary_match=$(grep -oP 'SUMMARY:\s+\K(\d+)/(\d+)' "$log_file" 2>/dev/null | head -1 || true)
-    if [ -n "$summary_match" ]; then
-        passed=$(echo "$summary_match" | cut -d'/' -f1)
-        total=$(echo "$summary_match" | cut -d'/' -f2)
-        failed=$((total - passed))
-    else
-        # No summary line. What that means depends on what the suite owes:
-        # a smoke example owes its heartbeat, a test suite owes its summary
-        # (2026-12-20: a probe-rs that could not choose between two probes
-        # was reported as PASS (0/0) for every suite).
-        local said
-        said=$(grep -c "TEST \|\[INFO" "$log_file" 2>/dev/null || true)
-        if [ "$example" = "board_blinky" ]; then
-            # The blink example never summarises: it owes its heartbeat.
-            local blinks
-            blinks=$(grep -c "blink " "$log_file" 2>/dev/null || true)
-            passed=$blinks
-            total=2
-            if [ "$blinks" -ge 2 ]; then
-                failed=0
-            else
-                failed=$((failed + 1))
-                fail "board_blinky: no heartbeat — the example did not run:" >&2
-                grep -m3 "Error\|error\|Failed" "$log_file" >&2 || true
-            fi
-        elif [ "$example" = "extensive_hw_test" ] && [ "$INTERACTIVE" != true ] \
-            && grep -q "=== Phase 3: Visual display tests ===" "$log_file" 2>/dev/null; then
-            # Judged on its automated phases: what ran, passed or failed;
-            # the visual confirmations are named as the person's.
-            passed=$(grep -c "TEST .*: PASS" "$log_file" 2>/dev/null || true)
-            local failed_seen
-            failed_seen=$(grep -c "TEST .*: FAIL" "$log_file" 2>/dev/null || true)
-            total=$((passed + failed_seen))
-            failed=$failed_seen
-            warn "extensive_hw_test: ${passed} automated tests, ${failed_seen} failed; its visual phase needs a person (--interactive)" >&2
-        elif [ "$said" -gt 0 ]; then
-            failed=$((failed + 1))
-            fail "$example: no SUMMARY line after ${timeout}s — it ran (${said} lines) and did not finish" >&2
+    local total=1
+    if [ -n "${RTT_PROOF[$example]:-}" ]; then
+        # Judged by its proof line (above) and nothing else that follows.
+        if grep -qE "${RTT_PROOF[$example]}" "$log_file" 2>/dev/null; then
+            passed=1
         else
-            failed=$((failed + 1))
-            fail "$example: no SUMMARY line and nothing said — the suite did not run:" >&2
+            failed=1
+            fail "$example: its proof line did not appear in ${timeout}s — /${RTT_PROOF[$example]}/" >&2
             grep -m3 "Error\|error\|Failed" "$log_file" >&2 || true
         fi
-    fi
+    else
+        # Parse results
+        local passed=0
+        local failed=0
+        local total=0
 
-    if grep -q "ALL TESTS PASSED" "$log_file" 2>/dev/null; then
-        failed=0
+        while IFS= read -r line; do
+            if echo "$line" | grep -qP 'TEST\s+\S+:\s+PASS'; then
+                passed=$((passed + 1))
+            elif echo "$line" | grep -qP 'TEST\s+\S+:\s+FAIL'; then
+                failed=$((failed + 1))
+            fi
+        done < "$log_file"
+        total=$((passed + failed))
+
+        # Prefer SUMMARY line if present
+        local summary_match
+        summary_match=$(grep -oP 'SUMMARY:\s+\K(\d+)/(\d+)' "$log_file" 2>/dev/null | head -1 || true)
+        if [ -n "$summary_match" ]; then
+            passed=$(echo "$summary_match" | cut -d'/' -f1)
+            total=$(echo "$summary_match" | cut -d'/' -f2)
+            failed=$((total - passed))
+        else
+            # No summary line. What that means depends on what the suite owes:
+            # a smoke example owes its heartbeat, a test suite owes its summary
+            # (2026-12-20: a probe-rs that could not choose between two probes
+            # was reported as PASS (0/0) for every suite).
+            local said
+            said=$(grep -c "TEST \|\[INFO" "$log_file" 2>/dev/null || true)
+            if [ "$example" = "board_blinky" ]; then
+                # The blink example never summarises: it owes its heartbeat.
+                local blinks
+                blinks=$(grep -c "blink " "$log_file" 2>/dev/null || true)
+                passed=$blinks
+                total=2
+                if [ "$blinks" -ge 2 ]; then
+                    failed=0
+                else
+                    failed=$((failed + 1))
+                    fail "board_blinky: no heartbeat — the example did not run:" >&2
+                    grep -m3 "Error\|error\|Failed" "$log_file" >&2 || true
+                fi
+            elif [ "$example" = "extensive_hw_test" ] && [ "$INTERACTIVE" != true ] \
+                && grep -q "=== Phase 3: Visual display tests ===" "$log_file" 2>/dev/null; then
+                # Judged on its automated phases: what ran, passed or failed;
+                # the visual confirmations are named as the person's.
+                passed=$(grep -c "TEST .*: PASS" "$log_file" 2>/dev/null || true)
+                local failed_seen
+                failed_seen=$(grep -c "TEST .*: FAIL" "$log_file" 2>/dev/null || true)
+                total=$((passed + failed_seen))
+                failed=$failed_seen
+                warn "extensive_hw_test: ${passed} automated tests, ${failed_seen} failed; its visual phase needs a person (--interactive)" >&2
+            elif [ "$said" -gt 0 ]; then
+                failed=$((failed + 1))
+                fail "$example: no SUMMARY line after ${timeout}s — it ran (${said} lines) and did not finish" >&2
+            else
+                failed=$((failed + 1))
+                fail "$example: no SUMMARY line and nothing said — the suite did not run:" >&2
+                grep -m3 "Error\|error\|Failed" "$log_file" >&2 || true
+            fi
+        fi
+
+        if grep -q "ALL TESTS PASSED" "$log_file" 2>/dev/null; then
+            failed=0
+        fi
     fi
 
     # Check for crash
@@ -561,15 +587,11 @@ print(json.dumps(tests))" 2>/dev/null || echo "$JSON_RTT_TESTS")
     for r in "${PHASE_RESULTS[@]}"; do
         local status="${r%%:*}"
         local name="${r#*:}"
-        case "$name" in
-            extensive_hw_test|hw_diag|board_blinky|test_visual_interactive)
-                if [ "$status" = "PASS" ]; then
-                    phase_passed=$((phase_passed + 1))
-                elif [ "$status" = "FAIL" ]; then
-                    phase_failed=$((phase_failed + 1))
-                fi
-                ;;
-        esac
+        if [ "$status" = "PASS" ]; then
+            phase_passed=$((phase_passed + 1))
+        elif [ "$status" = "FAIL" ]; then
+            phase_failed=$((phase_failed + 1))
+        fi
     done
 
     JSON_RTT_PASSED=$phase_passed
@@ -847,6 +869,7 @@ while [ $# -gt 0 ]; do
             esac
             shift 2
             ;;
+        --rtt)     shift; RTT_LIST="${1:-}"; shift ;;
         --json)    JSON_OUTPUT=true; shift ;;
         --find)    FIND_PORT=true; shift ;;
         --port)    shift; USB_PORT="${1:-}"; shift ;;
@@ -855,6 +878,35 @@ while [ $# -gt 0 ]; do
         *) echo "Unknown option: $1"; do_help; exit 1 ;;
     esac
 done
+
+# --rtt: the phase-2 suites by name, each with the line that proves it ran. The battery's
+# own four judge themselves (TEST lines, a SUMMARY, a heartbeat); an example that prints
+# none of those — the display examples, the microphones, the register reads — is judged
+# by its proof line: seen within the timeout, and no panic, is a pass. What the
+# camera-only examples owe (a picture) is not a line, and they are not run this way.
+declare -A RTT_PROOF=()
+if [ -n "${RTT_LIST:-}" ]; then
+    RUN_HIL=false; RUN_RTT=true; RUN_USB=false
+    RTT_TESTS=()
+    IFS=',' read -r -a _rtt_items <<< "$RTT_LIST"
+    for item in "${_rtt_items[@]}"; do
+        name="${item%%=*}"
+        [ -z "$name" ] && continue
+        RTT_TESTS+=("$name")
+        if [[ "$item" == *=* ]]; then
+            RTT_PROOF["$name"]="${item#*=}"
+        fi
+    done
+fi
+if [ -z "${RTT_LIST:-}" ]; then
+    # The battery's fifth suite: the DCS reads. An example that prints no TEST line, judged
+    # by the line that proves the panel answered — which is what the battery could not see
+    # on 2026-12-22/23, when a change to the read loop made every DCS read on the board
+    # unreadable and the battery stayed green: it forces the panel, and Auto-detect's failed
+    # probes fall back silently.
+    RTT_TESTS+=(panel_regs)
+    RTT_PROOF[panel_regs]='PANELREG .. = [0-9A-Fa-f]'
+fi
 
 # ── Main ──────────────────────────────────────────────────────────
 

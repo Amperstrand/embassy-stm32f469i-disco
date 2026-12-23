@@ -42,7 +42,7 @@ Bare `./run_hil.sh` is for when you physically hold the board outside the bench 
 | Phase | Method | Tests | Notes |
 |-------|--------|-------|-------|
 | 1 (hil) | `cargo test --test on_target` | 26 embedded-test | probe-rs, per-test device reset |
-| 2 (rtt) | probe-rs flash + RTT capture | 4 example suites | `extensive_hw_test`, `hw_diag`, `board_blinky`, `test_visual_interactive` — `RTT_TESTS` in run_hil.sh |
+| 2 (rtt) | probe-rs flash + RTT capture | 5 suites | `extensive_hw_test`, `hw_diag`, `board_blinky`, `test_visual_interactive`, `panel_regs` (the DCS reads, by their proof line) — `RTT_TESTS` in run_hil.sh; `--rtt LIST` runs any examples instead, each by the line that proves it ran |
 | 3 (usb) | st-flash + serial | 2 USB CDC suites | st-flash required, NOT probe-rs |
 
 ```bash
@@ -51,6 +51,7 @@ Bare `./run_hil.sh` is for when you physically hold the board outside the bench 
 ./run_hil.sh --phase hil  # only embedded-test HIL
 ./run_hil.sh --json       # machine-readable JSON output
 ./run_hil.sh --list       # list phases and test names
+./run_hil.sh --phase rtt --rtt 'display_hybrid=framebuffer color bands drawn,mics=samples/s; raw PDM bits one'   # any examples, each by its proof line (no commas in a REGEX)
 ```
 
 Exit codes: 0 = all pass, 1 = failures, 2 = prerequisites missing.
@@ -387,6 +388,21 @@ fixes, the polarity-constants correction, the camera plan): 31/31 again, the sam
 and counts, the skipped suite now drawn SKIP.** Report `hil-results/report_20261223_115152.txt`.
 The release commit changes only the version, the changelog's header and this record.
 
+**The evening — the examples outside the battery, and a regression found.** Through
+the wrapper again, with `run_hil.sh --rtt` (new): `display_hybrid`
+("framebuffer color bands drawn"), `display_touch` and `display_touch_rgb565`
+("init touch"), `mics` (19,515–19,530 samples a second; the wire 455–472 ones a
+thousand), `mics_line` (PD6's counts) — all passed on `b3c6ef6`. `panel_regs`
+failed: **every DCS register unreadable** — the read loop's exit condition of
+2026-12-22 (a37c9a0) fired before the panel could answer. Fixed forward (the loop
+exits on RCB clearing only after RCB was seen set), and the battery re-run on the
+fixed tree `d774058`: **32/32, with `panel_regs` its fifth suite** — the panel answering
+`0A = 9c`, `0C = 07` (the NT35510's IDs), CASET `0000–01df`, PASET `0000–031f`.
+The same evening's second harness lesson: a hold identity with a slash in it
+labgrid cannot split back, so a release crashed, the wrapper said "released", and
+the place stayed taken — the wrapper sanitises the identity now and says
+"released" only on a read-back that shows the place free.
+
 The whole battery ran in two minutes and fourteen seconds. What the run found in the
 harness, fixed in the same change: the wrapper resolved the board's ST-Link from the
 place and launched `run_hil.sh` two seconds after the acquire, and the acquire
@@ -596,13 +612,17 @@ lint-clean and host-tested, and is owed a board run at the next HIL window:
   `display_touch_rgb565`, `hw_diag`, `test_display_interactive`,
   `bringup/nt35510_register_probe`). Behavior is unchanged on the success
   path; the constructors now take the fallible route and `expect` on error.
-  **Update (2026-12-23): `hw_diag` (38/38) and `async_cdc_minimal` (20/20)
-  ran on the board through the wrapper on tree `68dd040`; the other five
-  are not in the battery and remain owed (issue #51).**
+  **Update (2026-12-23): `hw_diag` and `async_cdc_minimal` ran in the
+  battery; `display_hybrid`, `display_touch` and `display_touch_rgb565` ran
+  in the evening through `--rtt`, each by its proof line — all passed.
+  `test_display_interactive` prints nothing a capture can judge and
+  `nt35510_register_probe` prints nothing at all: they are a camera's
+  (issue #64), not a battery's.**
 - **The `heapless` dev-dependency move 0.8 → 0.9.4** (the only lock entry
-  that moved; nine RUSTSEC unsound advisories cleared). The `mics` and
-  `bringup/nt35510_register_probe` examples compile against 0.9 — the mics
-  examples' spectrum should be heard once on the board.
+  that moved; nine RUSTSEC unsound advisories cleared). **Paid 2026-12-23:
+  `mics` ran on the board at 19,515–19,530 samples a second, its spectrum
+  lines and the wire's ones-per-thousand printed, and `mics_line` its PD6
+  counts — both through `--rtt`.**
 - **The first GitHub Actions run of the new jobs** — `msrv`, `machete`,
   `python` (ruff), `deny` and the `changelog.yml` workflow. Each was
   validated locally on this host (cargo +1.94.0 check; cargo-deny 0.20.2,
@@ -629,9 +649,13 @@ camera's, which is what the panel *shows*:
 - **#59 `DsiPanel`, and #61 its polarity constants**: every timing and polarity
   register's *source* moved, no value; the measuring cards should read exactly as
   on 2026-12-21.
-- **a37c9a0 (in #54), the DSI read's break condition**: a read through
-  `examples/panel_regs.rs` with the picture up should leave it unmoved, as the
-  read-resync's photographs of 2026-12-21 showed.
+- **a37c9a0 (in #54), the DSI read's break condition — corrected on
+  2026-12-23, on the board**: that change made every DCS read unreadable (it
+  exited before the panel could answer; RM0386's RCB is *read command busy*).
+  Fixed forward the same evening; the panel answers again (`panel_regs` is the
+  battery's fifth suite now). What the camera still owes is the photograph: a
+  read with the picture up leaving it unmoved, as the read-resync's of
+  2026-12-21 showed.
 - **The OTM8009A's orientation (7a8ae4a), timing (#59) and Auto-detect
   reconfiguration**: the B01 board's — that board as well as the camera.
 

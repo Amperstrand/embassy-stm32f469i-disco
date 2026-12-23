@@ -213,8 +213,19 @@ def main() -> int:
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     require_board(STM32_REGISTRY_KEY, "flash")
     purpose = " ".join(["run_hil", *hil_args]) or "run_hil (all phases)"
+    # A slash in the identity breaks labgrid: it stores the holder as "host/user" and
+    # splits it back on "/", so a release, an acquire and `who` all crash on it — the
+    # place stays acquired and nobody can list the coordinator. On 2026-12-23 an --rtt
+    # proof line ("samples/s") did it: the release crashed after the run, the wrapper
+    # printed "released", and the place was freed by calling the coordinator's
+    # ReleasePlace directly. The purpose is only what `who` shows, so its slashes
+    # become the one labgrid does not split on.
+    purpose = purpose.replace("/", "\u2215")
     identity = f"embassy-stm32f469i-disco#{ISSUE or 'hil'}~est=45m~{purpose}"
     global IDENTITY
+    if "/" in identity:
+        raise BenchError(f"LG_USERNAME must not contain '/': {identity!r} — sign it as "
+                         "'<project>#<issue>~est=<duration>~<purpose>'")
     IDENTITY = identity
 
     with bench_lock():
@@ -274,8 +285,16 @@ def main() -> int:
             closing = ("info only: nothing was run, the board carries what it did"
                        if info_only else "the board carries the last image run_hil.sh left")
             lg(["set-comment", f"window closed {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} UTC: {closing}"])
-            lg(["release"])
-            note(f"place {PLACE} released")
+            released = lg(["release"])
+            shown = lg(["show"], timeout_s=30).stdout
+            if released.returncode == 0 and re.search(r"^\s*acquired:\s*None", shown, re.M):
+                note(f"place {PLACE} released")
+            else:
+                # Never say "released" for a place still held: the next lane finds it taken,
+                # and the coordinator's `who` may be broken for everybody (2026-12-23).
+                note(f"PLACE {PLACE} NOT RELEASED — rc={released.returncode}; "
+                     f"{released.stderr.strip()[-200:] or shown.strip()[-200:]}")
+                rc = 2 if rc == 0 else rc
 
 
 if __name__ == "__main__":

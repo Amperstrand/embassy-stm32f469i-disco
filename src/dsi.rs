@@ -394,9 +394,24 @@ impl<'a, 'd> DsiHostAdapter<'a, 'd> {
 
         let mut idx = 0usize;
         let mut bytes_left = buf.len();
+        // Whether the host has taken the read onto the bus yet. RM0386 §18.15.25, GPSR:
+        // "Bit 6 RCB: Read command busy — This bit is set when a read command is issued
+        // and cleared when the entire response is stored in the FIFO: 0: No read command
+        // on going, 1: Read command on going." The host issues the read at the next
+        // low-speed period, not when software queues it; until then RCB is 0 and the FIFO
+        // is empty — the state a bare "RCB clear and FIFO empty" exits on, before the
+        // panel could answer. On 2026-12-23 that made every DCS read on the board
+        // unreadable (examples/panel_regs.rs: PANELREG 0A…DC all of them), a regression
+        // of 2026-12-22 that the battery could not see: it forces the panel, and the
+        // Auto-detect's failed probes fall back silently. Only once RCB has been seen
+        // set does its clearing mean the response has ended.
+        let mut read_on_going = false;
         for _ in 0..1000 {
             if bytes_left > 0 {
                 let gpsr = DSIHOST.gpsr().read();
+                if gpsr.rcb() {
+                    read_on_going = true;
+                }
                 if !gpsr.prdfe() {
                     let gpdr = DSIHOST.gpdr().read();
                     for b in [gpdr.data1(), gpdr.data2(), gpdr.data3(), gpdr.data4()]
@@ -408,14 +423,9 @@ impl<'a, 'd> DsiHostAdapter<'a, 'd> {
                         idx += 1;
                     }
                 }
-                if !gpsr.rcb() && gpsr.prdfe() {
-                    // GPSR.RCB (§18.15.25): "set when a read command is issued and cleared
-                    // when the entire response is stored in the FIFO"; PRDFE: "Payload
-                    // read FIFO empty". Read done and FIFO drained: nothing more is coming,
-                    // so a short response ends here in a millisecond instead of spinning
-                    // out the timeout. The condition this replaces tested bit 24 of
-                    // DSI_ISR1 — reserved, "Bits 31:13 Reserved" (§18.15.42) — which reads
-                    // zero and never fired.
+                if read_on_going && !gpsr.rcb() && gpsr.prdfe() {
+                    // The response was issued and has ended: a short one errors here
+                    // in a frame's time rather than spinning the second below.
                     break;
                 }
                 block_for(Duration::from_millis(1));
