@@ -237,6 +237,7 @@ Tests: `usb_init`, `usb_cdc_init`, `usb_cdc_echo`. The echo test requires the ho
 
 | Commit | Branch | Notes |
 |--------|--------|-------|
+| `v0.3.0` | `main` | The 2026-12-23 release, and the first tag: the camera bench, the microphones, the datasheet audit, `DsiPanel` (upstream's trait by shape). Board-run the same day, 31/31 through the wrapper, on the candidate tree (Test Date: 2026-12-23). Pin it: `tag = "v0.3.0"`. |
 | `40f17e5` | `main` | BSP production pass complete: Board::try_new, EdgeFilter::default, DsiTimeout split, SDRAM soundness, example hygiene. All code changes done; HIL pending. |
 | `4278bbd` | `main` | All examples migrated to clock presets, DsiHostCtrlIo casing fix |
 | `57c20e3` | `main` | docs: known-good pins, clock config adoption status |
@@ -254,7 +255,7 @@ Tests: `usb_init`, `usb_cdc_init`, `usb_cdc_echo`. The echo test requires the ho
 | `a407fcd` | `feat/hil-tests` | HIL test suite + USART6 UART module. **Used by micronuts firmware** |
 | `31b81d4` | `main` | Full test suite, CI, USB stress test, zero warnings |
 
-The `main` branch is recommended for new projects. The `feat/hil-tests` branch adds HIL test infrastructure but is functionally equivalent for library use.
+Pin a release, the newest tag (`v0.3.0`); `main` is where the next one is cut from. The `feat/hil-tests` branch adds HIL test infrastructure but is functionally equivalent for library use.
 
 ## Hardware Test Evidence
 
@@ -380,6 +381,11 @@ audit's fixes and the `DsiPanel` alignment). Report `hil-results/report_20261223
 | **Phase 2 (RTT)** `test_visual_interactive` | SKIP | — | needs a person at the panel (#40) |
 | **Phase 3 (USB)** `async_cdc_minimal`, the echo check | PASS | 20/20 | on `/dev/ttyACM3`, by the example's own VID:PID |
 | **Phase 3 (USB)** `test_usb_cdc_stress` | PASS | 599 packets | 150+150+150+149, every one OK |
+
+**Run again at 11:51 on `0454399` — the 0.3.0 candidate, which adds #60–#62 (the harness
+fixes, the polarity-constants correction, the camera plan): 31/31 again, the same phases
+and counts, the skipped suite now drawn SKIP.** Report `hil-results/report_20261223_115152.txt`.
+The release commit changes only the version, the changelog's header and this record.
 
 The whole battery ran in two minutes and fourteen seconds. What the run found in the
 harness, fixed in the same change: the wrapper resolved the board's ST-Link from the

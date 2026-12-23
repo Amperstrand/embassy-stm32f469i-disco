@@ -74,7 +74,7 @@ The microphones ([`mics`](src/mics.rs)) are always compiled: no feature gates th
 
 ```toml
 [dependencies]
-embassy-stm32f469i-disco = { git = "https://github.com/Amperstrand/embassy-stm32f469i-disco", branch = "main" }
+embassy-stm32f469i-disco = { git = "https://github.com/Amperstrand/embassy-stm32f469i-disco", tag = "v0.3.0" }
 ```
 
 ## Clock Configuration
