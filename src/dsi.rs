@@ -11,18 +11,14 @@
 //! (`fix/dsi-read-resync`) has the account, the evidence and the fix, which stops and starts
 //! the host around every read. [`crate::BoardHint::ForceNt35510`] skips the probe.
 
+use embassy_stm32::ltdc::LtdcConfiguration;
 use embassy_stm32::{dsihost, peripherals};
 use embassy_time::{block_for, Duration};
 use embedded_display_controller::dsi::{DsiHostCtrlIo, DsiReadCommand, DsiWriteCommand};
 use stm32_metapac::dsihost::regs::{Ier0, Ier1};
 use stm32_metapac::DSIHOST;
 
-use crate::display::{DisplayInitError, DisplayOrientation, FB_HEIGHT, FB_WIDTH};
-use crate::ltdc::{
-    H_BACK_PORCH, H_BACK_PORCH_LANDSCAPE, H_FRONT_PORCH, H_FRONT_PORCH_LANDSCAPE, H_SYNC,
-    H_SYNC_LANDSCAPE, V_BACK_PORCH, V_BACK_PORCH_LANDSCAPE, V_FRONT_PORCH, V_FRONT_PORCH_LANDSCAPE,
-    V_SYNC, V_SYNC_LANDSCAPE,
-};
+use crate::display::DisplayInitError;
 
 // "500 MHz / 8 = 62.5 MHz = 62500 kHz": the DSI PLL below, from the 8 MHz HSE (lcd.c:L224).
 const DSI_LANE_BYTE_CLK_KHZ: u32 = 62_500;
@@ -38,45 +34,72 @@ fn scaled_dsi_cycles(pixels: u16) -> u16 {
     ((pixels as u32 * DSI_LANE_BYTE_CLK_KHZ) / LTDC_PIXEL_CLK_KHZ) as u16
 }
 
+/// DSI color mode.
+///
+/// The DSI wrapper LTDC interface supports different
+/// color encodings for RGB565 and RGB666.
+///
+/// This is upstream's `DsiColor` verbatim (embassy-stm32 `main`,
+/// `dsihost/mode.rs`, fetched 2026-12-23), so that when the BSP moves to the
+/// release that carries it, this becomes a re-export. The discriminants are
+/// the DSI color-coding values the host's `LCOLCR` and the wrapper's `COLMUX`
+/// take ("See RM0339 Table 281" — the same table RM0386 carries as the color
+/// coding table; on this chip the two registers are the same encoding, one
+/// bit-shifted, as the audit of 2026-12-22 verified).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[repr(u8)]
+pub enum DsiColor {
+    /// RGB565 Config 1
+    ///
+    /// D[0..5] = B[0..5]
+    /// D[5..11] = G[0..6]
+    /// D[11..16] = B[0..5]
+    Rgb565Config1 = 0,
+    /// RGB565 Config 2
+    ///
+    /// D[0..5] = B[0..5]
+    /// D[8..14] = G[0..6]
+    /// D[16..21] = B[0..5]
+    Rgb565Config2 = 1,
+    /// RGB565 Config 2
+    ///
+    /// D[1..6] = B[0..5]
+    /// D[8..14] = G[0..6]
+    /// D[17..22] = B[0..5]
+    Rgb565Config3 = 2,
+    /// RGB666 Config 1
+    ///
+    /// D[0..6] = B[0..6]
+    /// D[6..12] = G[0..6]
+    /// D[12..18] = B[0..6]
+    Rgb666Config1 = 3,
+    /// RGB666 Config 2
+    ///
+    /// D[0..6] = B[0..6]
+    /// D[8..14] = G[0..6]
+    /// D[16..22] = B[0..6]
+    Rgb666Config2 = 4,
+    /// RGB888
+    ///
+    /// D[0..9] = B[0..8]
+    /// D[9..16] = G[0..8]
+    /// D[16..24] = B[0..8]
+    Rgb888 = 5,
+}
+
+impl DsiColor {
+    /// The value the host's `LCOLCR.COLC` and the wrapper's `WCFGR.COLMUX` take.
+    pub fn bits(self) -> u8 {
+        self as u8
+    }
+}
+
 pub(crate) fn configure_dsi_host(
     dsi: &mut dsihost::DsiHost<'_, peripherals::DSIHOST>,
-    orientation: DisplayOrientation,
-    color_coding: u8,
 ) -> Result<(), DisplayInitError> {
     dsi.disable_wrapper_dsi();
     dsi.disable();
-
-    let (
-        h_sync,
-        h_back_porch,
-        h_front_porch,
-        v_sync,
-        v_back_porch,
-        v_front_porch,
-        fb_width,
-        fb_height,
-    ) = match orientation {
-        DisplayOrientation::Portrait => (
-            H_SYNC,
-            H_BACK_PORCH,
-            H_FRONT_PORCH,
-            V_SYNC,
-            V_BACK_PORCH,
-            V_FRONT_PORCH,
-            FB_WIDTH,
-            FB_HEIGHT,
-        ),
-        DisplayOrientation::Landscape => (
-            H_SYNC_LANDSCAPE,
-            H_BACK_PORCH_LANDSCAPE,
-            H_FRONT_PORCH_LANDSCAPE,
-            V_SYNC_LANDSCAPE,
-            V_BACK_PORCH_LANDSCAPE,
-            V_FRONT_PORCH_LANDSCAPE,
-            FB_HEIGHT,
-            FB_WIDTH,
-        ),
-    };
 
     DSIHOST.pctlr().modify(|w| {
         w.set_cke(false);
@@ -130,8 +153,7 @@ pub(crate) fn configure_dsi_host(
     const DE_POLARITY: bool = false;
     // "DSI_VID_MODE_BURST; /* Mode Video burst ie : one LgP per line */" (lcd.c:L275).
     const MODE: u8 = 2;
-    // "NullPacketSize = 0xFFF", "NumberOfChunks = 0" (lcd.c:L276-L277).
-    const NULL_PACKET_SIZE: u16 = 0x0FFF;
+    // "NumberOfChunks = 0" (lcd.c:L277).
     const NUMBER_OF_CHUNKS: u16 = 0;
     // "Enable sending commands in mode LP (Low Power)" (lcd.c:L288).
     const LP_COMMAND_ENABLE: bool = true;
@@ -198,9 +220,7 @@ pub(crate) fn configure_dsi_host(
     DSIHOST.wcfgr().modify(|w| w.set_dsim(false));
 
     DSIHOST.vmcr().modify(|w| w.set_vmt(MODE));
-    DSIHOST.vpcr().modify(|w| w.set_vpsize(fb_width));
     DSIHOST.vccr().modify(|w| w.set_numc(NUMBER_OF_CHUNKS));
-    DSIHOST.vnpcr().modify(|w| w.set_npsize(NULL_PACKET_SIZE));
     DSIHOST.lvcidr().modify(|w| w.set_vcid(0));
 
     DSIHOST.lpcr().modify(|w| {
@@ -208,25 +228,6 @@ pub(crate) fn configure_dsi_host(
         w.set_hsp(HS_POLARITY);
         w.set_vsp(VS_POLARITY);
     });
-
-    DSIHOST.lcolcr().modify(|w| w.set_colc(color_coding));
-    DSIHOST.wcfgr().modify(|w| w.set_colmux(color_coding));
-
-    DSIHOST
-        .vhsacr()
-        .modify(|w| w.set_hsa(scaled_dsi_cycles(h_sync)));
-    DSIHOST
-        .vhbpcr()
-        .modify(|w| w.set_hbp(scaled_dsi_cycles(h_back_porch)));
-    DSIHOST.vlcr().modify(|w| {
-        w.set_hline(scaled_dsi_cycles(
-            fb_width + h_sync + h_back_porch + h_front_porch,
-        ))
-    });
-    DSIHOST.vvsacr().modify(|w| w.set_vsa(v_sync));
-    DSIHOST.vvbpcr().modify(|w| w.set_vbp(v_back_porch));
-    DSIHOST.vvfpcr().modify(|w| w.set_vfp(v_front_porch));
-    DSIHOST.vvacr().modify(|w| w.set_va(fb_height));
 
     DSIHOST.vmcr().modify(|w| w.set_lpce(LP_COMMAND_ENABLE));
     DSIHOST
@@ -271,6 +272,50 @@ pub(crate) fn configure_dsi_host(
 
     DSIHOST.pconfr().modify(|w| w.set_sw_time(STOP_WAIT_TIME));
     Ok(())
+}
+
+/// The panel-dependent half of the host's video mode: the timing registers, the
+/// null packet size, and the color coding. Run once with the host still
+/// disabled (the bring-up above leaves it that way), and run again — with the
+/// host stopped — when the panel that was provisionally configured for turns
+/// out not to be the one on the board.
+///
+/// The timing comes as the [`DsiPanel`](crate::DsiPanel) trait's consts, in the
+/// `LtdcConfiguration` its `ltdc_config()` builds — the same numbers the LTDC
+/// side takes, from the one place the panel states them.
+pub(crate) fn configure_dsi_video_timing(
+    config: &LtdcConfiguration,
+    color: DsiColor,
+    null_packet_size: u16,
+) {
+    // "NullPacketSize = 0xFFF", "NumberOfChunks = 0" (lcd.c:L276-L277): the null
+    // packet pads the remaining line time in burst mode. Both panels of this
+    // board take 0xFFF — ST's one handle config — which is why the `DsiPanel`
+    // impls agree on it.
+    DSIHOST.vpcr().modify(|w| w.set_vpsize(config.active_width));
+    DSIHOST.vnpcr().modify(|w| w.set_npsize(null_packet_size));
+
+    DSIHOST.lcolcr().modify(|w| w.set_colc(color.bits()));
+    DSIHOST.wcfgr().modify(|w| w.set_colmux(color.bits()));
+
+    DSIHOST
+        .vhsacr()
+        .modify(|w| w.set_hsa(scaled_dsi_cycles(config.h_sync)));
+    DSIHOST
+        .vhbpcr()
+        .modify(|w| w.set_hbp(scaled_dsi_cycles(config.h_back_porch)));
+    DSIHOST.vlcr().modify(|w| {
+        // "HLINE total (number of byte clock cycles + 1)":
+        // hsync + hbp + active + hfp, the whole of a horizontal line (the
+        // `DsiPanel` trait's `HLINE_TOTAL`, upstream's own sum).
+        w.set_hline(scaled_dsi_cycles(
+            config.active_width + config.h_sync + config.h_back_porch + config.h_front_porch,
+        ))
+    });
+    DSIHOST.vvsacr().modify(|w| w.set_vsa(config.v_sync));
+    DSIHOST.vvbpcr().modify(|w| w.set_vbp(config.v_back_porch));
+    DSIHOST.vvfpcr().modify(|w| w.set_vfp(config.v_front_porch));
+    DSIHOST.vvacr().modify(|w| w.set_va(config.active_height));
 }
 
 /// The board's DSI host as a panel driver sees it: `DsiHostCtrlIo`, as

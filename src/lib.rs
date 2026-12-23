@@ -68,10 +68,10 @@ pub use display::{
 };
 
 #[cfg(feature = "display")]
-pub use panel::{BoardHint, LcdController};
+pub use panel::{BoardHint, DsiPanel, LcdController, Nt35510Panel, Otm8009aPanel};
 
 #[cfg(feature = "display")]
-pub use dsi::DsiHostAdapter;
+pub use dsi::{DsiColor, DsiHostAdapter};
 
 #[cfg(feature = "display")]
 pub use framebuffer::{FramebufferView, Rgb888View};

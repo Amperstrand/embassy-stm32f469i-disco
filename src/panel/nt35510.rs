@@ -6,25 +6,38 @@ use nt35510::Nt35510;
 #[cfg(feature = "display")]
 use otm8009a::Otm8009A;
 
-use crate::display::{DisplayFormat, DisplayInitError, DisplayOrientation, FB_HEIGHT, FB_WIDTH};
-use crate::dsi::DsiHostAdapter;
+use embassy_stm32::ltdc::{PolarityActive, PolarityEdge};
+
+use crate::display::{DisplayInitError, DisplayOrientation};
+use crate::dsi::{DsiColor, DsiHostAdapter};
+use crate::panel::DsiPanel;
+
+/// The NT35510 panel this board carries: a type carrying its timing for the
+/// [`DsiPanel`] trait, its vendor init from the `nt35510` crate.
+///
+/// The timing constants are ST's own for this panel on this board, each cited
+/// where ST states it. `480X800` in the names is the panel's portrait active
+/// area.
+///
+/// The timing's story, carried here from where it lived in ltdc.rs: ST's board
+/// file's numbers verbatim (stm32-nt35510, nt35510.h L145-L151; used by the
+/// disco board file, stm32469i_discovery_lcd.c L254-L259 at ec051de). Linux's
+/// panel-novatek-nt35510 has the same horizontal values for its video-mode
+/// panel, and smaller vertical ones. The nt35510 crate carries these numbers
+/// as `PanelTiming::PORTRAIT_DSI`. A frame is 550 px x 1220 lines: at the
+/// 27.429 MHz pixel clock, 27,429,000 / 671,000 = 40.9 Hz. Not
+/// `nt35510::PanelTiming::STANDARD_PORTRAIT` (V_SYNC 1, V_BP 15, V_FP 16),
+/// which the sync BSP uses: in DSI video mode that timing crops the top rows —
+/// "LTDC starts emitting active pixels before the panel's vertical active
+/// window opens" (the crate's own account) — those numbers are the OTM8009A's
+/// (panel/otm8009a.rs), not this panel's.
+pub struct Nt35510Panel;
 
 struct BusyDelay;
 
 impl DelayNs for BusyDelay {
     fn delay_ns(&mut self, ns: u32) {
         block_for(Duration::from_nanos(ns as u64));
-    }
-}
-
-/// Adapter for OTM8009A (requires embedded-hal 0.2 blocking delay traits).
-#[cfg(feature = "display")]
-struct DelayMsAdapter;
-
-#[cfg(feature = "display")]
-impl embedded_hal_02::blocking::delay::DelayMs<u32> for DelayMsAdapter {
-    fn delay_ms(&mut self, ms: u32) {
-        block_for(Duration::from_millis(ms as u64));
     }
 }
 
@@ -116,70 +129,70 @@ pub fn detect_panel(dsi: &mut impl DsiHostCtrlIo, hint: BoardHint) -> LcdControl
     LcdController::Nt35510
 }
 
-pub(crate) fn init_panel<'d, F: DisplayFormat>(
-    dsi: &mut dsihost::DsiHost<'d, peripherals::DSIHOST>,
-    controller: LcdController,
-    orientation: DisplayOrientation,
-) -> Result<(), DisplayInitError> {
-    match controller {
-        LcdController::Nt35510 => {
-            BusyDelay.delay_ms(120);
-            #[cfg(feature = "defmt")]
-            defmt::info!("DC::new: starting NT35510 init via nt35510 crate");
+impl DsiPanel for Nt35510Panel {
+    // The whole block is ST's, for this panel on this board: stm32-nt35510.h,
+    // "Timing parameters for NT35510 480X800 width LCD". The BSP's LTDC-to-DSI
+    // polarities follow: the board's proven GCR values (ltdc.rs before
+    // 2026-12-23), which ST's board file sets the same for both panels it
+    // carries.
+    const ACTIVE_WIDTH: u16 = 480;
+    const ACTIVE_HEIGHT: u16 = 800;
+    const HBP: u16 = 34;
+    const HFP: u16 = 34;
+    const VBP: u16 = 150;
+    const VFP: u16 = 150;
+    const HSYNC: u16 = 2;
+    const VSYNC: u16 = 120;
+    const HSYNC_POLARITY: PolarityActive = PolarityActive::ActiveHigh;
+    const VSYNC_POLARITY: PolarityActive = PolarityActive::ActiveHigh;
+    const DATA_ENABLE_POLARITY: PolarityActive = PolarityActive::ActiveLow;
+    const PIXEL_CLOCK_POLARITY: PolarityEdge = PolarityEdge::RisingEdge;
+    // "hdsivideo_handle.NullPacketSize = 0xFFF" (lcd.c:L276): one value for
+    // both panels the board file carries.
+    const NULL_PACKET_SIZE: u16 = 0x0FFF;
+    // Only RGB666 Config 2 is loosely packed (upstream's mode.rs); this board
+    // runs RGB888 and RGB565.
+    const LOOSELY_PACKED: bool = false;
 
-            let mut panel = Nt35510::new();
-            let mut dsi_adapter = DsiHostAdapter::new(dsi);
-            let mut delay = BusyDelay;
-            let config = nt35510::Nt35510Config {
-                mode: orientation.nt35510_mode(),
-                color_map: nt35510::ColorMap::Rgb,
-                color_format: F::nt35510_color_format(),
-                cols: FB_WIDTH,
-                rows: FB_HEIGHT,
-            };
-            panel
-                .init_with_config(&mut dsi_adapter, &mut delay, config)
-                .map_err(|_| DisplayInitError::PanelInit)?;
+    fn init(
+        dsi: &mut dsihost::DsiHost<'_, peripherals::DSIHOST>,
+        color: DsiColor,
+        orientation: DisplayOrientation,
+    ) -> Result<(), DisplayInitError> {
+        BusyDelay.delay_ms(120);
+        #[cfg(feature = "defmt")]
+        defmt::info!("DC::new: starting NT35510 init via nt35510 crate");
 
-            #[cfg(feature = "defmt")]
-            defmt::info!("DC::new: NT35510 init done");
-        }
-        #[cfg(feature = "display")]
-        LcdController::Otm8009a => {
-            use otm8009a::{ColorMap, FrameRate, Mode, Otm8009AConfig};
+        let mut panel = Nt35510::new();
+        let mut dsi_adapter = DsiHostAdapter::new(dsi);
+        let mut delay = BusyDelay;
+        let config = nt35510::Nt35510Config {
+            mode: orientation.nt35510_mode(),
+            color_map: nt35510::ColorMap::Rgb,
+            color_format: match color {
+                DsiColor::Rgb888 => nt35510::ColorFormat::Rgb888,
+                DsiColor::Rgb565Config1 => nt35510::ColorFormat::Rgb565,
+                // The BSP's `DisplayFormat` only produces the two above; the
+                // trait carries upstream's full set, and the crate has no
+                // place for the rest.
+                _ => {
+                    #[cfg(feature = "defmt")]
+                    defmt::warn!(
+                        "NT35510Panel::init: color {=?} not supported by the crate",
+                        color
+                    );
+                    return Err(DisplayInitError::PanelInit);
+                }
+            },
+            cols: Self::ACTIVE_WIDTH,
+            rows: Self::ACTIVE_HEIGHT,
+        };
+        panel
+            .init_with_config(&mut dsi_adapter, &mut delay, config)
+            .map_err(|_| DisplayInitError::PanelInit)?;
 
-            // The panel is initialised in the LTDC orientation asked for: `Mode` picks
-            // MADCTR (the crate: "if config.mode == Mode::Portrait { 0 } else {
-            // OTM8009A_MADCTR_MODE_LANDSCAPE /* MX=1 MV=1 */ }") and CASET/PASET follow
-            // cols/rows, which this BSP already passes as the oriented width/height
-            // (portrait 480x800, landscape 800x480 — `orientation.width()`/`height()`
-            // elsewhere; here FB_WIDTH/FB_HEIGHT are the portrait panel's 480/800, so
-            // they must swap for landscape like the nt35510 branch's mode does).
-            let mode = match orientation {
-                DisplayOrientation::Portrait => Mode::Portrait,
-                DisplayOrientation::Landscape => Mode::Landscape,
-            };
-            let (cols, rows) = match orientation {
-                DisplayOrientation::Portrait => (FB_WIDTH, FB_HEIGHT),
-                DisplayOrientation::Landscape => (FB_HEIGHT, FB_WIDTH),
-            };
-
-            BusyDelay.delay_ms(120);
-            let mut panel = Otm8009A::new();
-            let mut dsi_adapter = DsiHostAdapter::new(dsi);
-            let mut delay = DelayMsAdapter;
-            let config = Otm8009AConfig {
-                frame_rate: FrameRate::_60Hz,
-                mode,
-                color_map: ColorMap::Rgb,
-                cols,
-                rows,
-            };
-            panel
-                .init(&mut dsi_adapter, config, &mut delay)
-                .map_err(|_| DisplayInitError::PanelInit)?;
-        }
+        #[cfg(feature = "defmt")]
+        defmt::info!("DC::new: NT35510 init done");
+        Ok(())
     }
-
-    Ok(())
 }

@@ -78,7 +78,8 @@ A touch test says what it measured — the target, the tap and the distance, in 
 src/
 ├── lib.rs        — Exports: config_180/168/180_i2s/usb_only, reset_usb_phy, send_with_zlp,
 │                   DisplayCtrl, DisplayCtrlCtor, DisplayFormat, DisplayOrientation,
-│                   Argb8888, Rgb565, FramebufferView, Rgb888View, DsiHostAdapter, SdramCtrl,
+│                   Argb8888, Rgb565, FramebufferView, Rgb888View, DsiHostAdapter, DsiColor,
+│                   DsiPanel, Nt35510Panel, Otm8009aPanel, SdramCtrl,
 │                   SDRAM_SIZE_BYTES, BoardHint, LcdController, TouchCtrl, TouchPoint,
 │                   TouchError, EdgeFilter, Board, Leds, UserButton, SdramRemainders,
 │                   BootTestResults, TestResult, mics
@@ -89,7 +90,8 @@ src/
 ├── dsi.rs        — DsiHostAdapter, configure_dsi_host (the DSI_VMCR pattern bits)
 ├── framebuffer.rs — FramebufferView, Rgb888View, framebuffer_from_bytes
 ├── ltdc.rs       — configure_ltdc, configure_ltdc_layer
-├── panel/        — detect_panel, init_panel, LcdController, BoardHint
+├── panel/        — DsiPanel (upstream's trait, by shape), Nt35510Panel, Otm8009aPanel,
+│                   detect_panel, init_panel, LcdController, BoardHint
 ├── mics.rs       — the IMP34DT05 microphones (SPI3 master receive, TIM4 the clock)
 ├── sdram.rs      — SdramCtrl, sdram_init!
 ├── touch.rs      — TouchCtrl, EdgeFilter

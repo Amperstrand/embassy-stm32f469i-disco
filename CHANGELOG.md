@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `DsiPanel`, upstream's trait by shape (embassy-stm32 `main` grew
+  `dsihost/panel.rs` with it; the BSP vendors the shape against the pinned
+  release, its two divergences — sync init through the BSP's host, and a
+  `ltdc_config()` that maps the polarity constants rather than hardcoding —
+  documented on the trait for deletion on wave day). `Nt35510Panel` and
+  `Otm8009aPanel` implement it; the LTDC and DSI video timing now come from
+  the panel's constants alone, in the `LtdcConfiguration` the trait builds —
+  one source of truth where there were two hardcoded sets. `DsiColor` joins
+  the public API (upstream's enum verbatim) and `DisplayFormat` maps to it.
+
 - The texts of the two licences the manifest names, `LICENSE-MIT` and
   `LICENSE-APACHE`: the package declared `MIT OR Apache-2.0` and shipped
   neither.
@@ -140,6 +150,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names, exactly what a reader would paste and then fail to compile. It now
   shows `DisplayCtrl::try_new(framebuffer, p.LTDC, p.DSIHOST, p.PJ2, p.PH7, …)`
   with the SDRAM that owns the framebuffer, as the examples do. Closes #32.
+
+- **The OTM8009A was fed the NT35510's timing.** ST's board file picks the
+  timing per detected driver (lcd.c L265-L282), and the OTM8009A's vertical
+  timing is VSYNC 1, VBP 15, VFP 16 (stm32-otm8009a/otm8009a.h L147-L149)
+  where the NT35510's is 120/150/150 — and its landscape keeps the same
+  numbers where the NT35510's swaps. Both panels now carry their own. The
+  `ForceOtm8009a` path configures for it from the start; an `Auto` hint that
+  detects the OTM8009A reconfigures the timing with the host stopped (the
+  read-resync's proven stop/start) before the panel's init. Compile-checked
+  only: no OTM8009A has reached this bench (issue #51, with the orientation
+  fix of 2026-12-22).
 
 - `run_hil.sh` finds each USB example's port by the VID:PID its own descriptor
   names (`c0de:cafe` for the echo, `16c0:27dd` for the stress), waits for it to
