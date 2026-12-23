@@ -131,10 +131,7 @@ pub fn detect_panel(dsi: &mut impl DsiHostCtrlIo, hint: BoardHint) -> LcdControl
 
 impl DsiPanel for Nt35510Panel {
     // The whole block is ST's, for this panel on this board: stm32-nt35510.h,
-    // "Timing parameters for NT35510 480X800 width LCD". The BSP's LTDC-to-DSI
-    // polarities follow: the board's proven GCR values (ltdc.rs before
-    // 2026-12-23), which ST's board file sets the same for both panels it
-    // carries.
+    // "Timing parameters for NT35510 480X800 width LCD".
     const ACTIVE_WIDTH: u16 = 480;
     const ACTIVE_HEIGHT: u16 = 800;
     const HBP: u16 = 34;
@@ -143,9 +140,14 @@ impl DsiPanel for Nt35510Panel {
     const VFP: u16 = 150;
     const HSYNC: u16 = 2;
     const VSYNC: u16 = 120;
+    // The DSI's sync and data-enable polarities, which the host's LPCR takes
+    // (upstream's `set_mode` reads exactly these): "DSI_VSYNC_ACTIVE_HIGH",
+    // "DSI_HSYNC_ACTIVE_HIGH", "DSI_DATA_ENABLE_ACTIVE_HIGH" (lcd.c:L272-L274) —
+    // ST's one handle config for both panels the board file carries.
     const HSYNC_POLARITY: PolarityActive = PolarityActive::ActiveHigh;
     const VSYNC_POLARITY: PolarityActive = PolarityActive::ActiveHigh;
-    const DATA_ENABLE_POLARITY: PolarityActive = PolarityActive::ActiveLow;
+    const DATA_ENABLE_POLARITY: PolarityActive = PolarityActive::ActiveHigh;
+    // The pixel clock is the LTDC's; this is what its GCR has always carried.
     const PIXEL_CLOCK_POLARITY: PolarityEdge = PolarityEdge::RisingEdge;
     // "hdsivideo_handle.NullPacketSize = 0xFFF" (lcd.c:L276): one value for
     // both panels the board file carries.

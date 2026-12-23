@@ -103,6 +103,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `DsiPanel`'s polarity constants are the DSI's, as upstream reads them: its
+  `DsiHost::set_mode<Panel>` writes them into the host's `LPCR`
+  (`ActiveHigh => false` — ST's "DSI_*_ACTIVE_HIGH == 0"), and the board's
+  are all three active high (lcd.c L272-L274). #59 had given them the LTDC
+  GCR's values (data enable active low), which on wave day would have
+  flipped the DSI's data-enable polarity. The constants are now the DSI's
+  and flow into `LPCR` through the timing the way upstream's `set_mode`
+  does; the LTDC-to-DSI link's polarities — the board's proven GCR values,
+  which are a different thing — are hardcoded in `ltdc_config()`'s default,
+  as upstream's default hardcodes its own. Register for register the same
+  writes as before; board-run the same day (31/31 on the tree before it,
+  register-identical).
+
 - The `heapless` dev-dependency moves 0.8 → 0.9 (0.9.4 in the lock — the only
   lock entry that moved). Nine RUSTSEC unsound advisories stand against 0.8.0
   (`cargo deny check advisories`); 0.9.4 clears them all. It is a

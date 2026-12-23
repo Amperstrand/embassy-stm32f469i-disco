@@ -19,6 +19,7 @@ use stm32_metapac::dsihost::regs::{Ier0, Ier1};
 use stm32_metapac::DSIHOST;
 
 use crate::display::DisplayInitError;
+use crate::panel::DsiPolarities;
 
 // "500 MHz / 8 = 62.5 MHz = 62500 kHz": the DSI PLL below, from the 8 MHz HSE (lcd.c:L224).
 const DSI_LANE_BYTE_CLK_KHZ: u32 = 62_500;
@@ -146,11 +147,6 @@ pub(crate) fn configure_dsi_host(
         return Err(DisplayInitError::DsiPllTimeout);
     }
 
-    // ST sets VSYNC, HSYNC and data enable active high (lcd.c:L272-L274), which in the DSI
-    // host's LPCR is polarity false (embassy's example: "DSI_VSYNC_ACTIVE_HIGH == 0").
-    const VS_POLARITY: bool = false;
-    const HS_POLARITY: bool = false;
-    const DE_POLARITY: bool = false;
     // "DSI_VID_MODE_BURST; /* Mode Video burst ie : one LgP per line */" (lcd.c:L275).
     const MODE: u8 = 2;
     // "NumberOfChunks = 0" (lcd.c:L277).
@@ -223,12 +219,6 @@ pub(crate) fn configure_dsi_host(
     DSIHOST.vccr().modify(|w| w.set_numc(NUMBER_OF_CHUNKS));
     DSIHOST.lvcidr().modify(|w| w.set_vcid(0));
 
-    DSIHOST.lpcr().modify(|w| {
-        w.set_dep(DE_POLARITY);
-        w.set_hsp(HS_POLARITY);
-        w.set_vsp(VS_POLARITY);
-    });
-
     DSIHOST.vmcr().modify(|w| w.set_lpce(LP_COMMAND_ENABLE));
     DSIHOST
         .lpmcr()
@@ -275,7 +265,7 @@ pub(crate) fn configure_dsi_host(
 }
 
 /// The panel-dependent half of the host's video mode: the timing registers, the
-/// null packet size, and the color coding. Run once with the host still
+/// null packet size, the color coding, and the sync and data-enable polarities. Run once with the host still
 /// disabled (the bring-up above leaves it that way), and run again — with the
 /// host stopped — when the panel that was provisionally configured for turns
 /// out not to be the one on the board.
@@ -287,7 +277,18 @@ pub(crate) fn configure_dsi_video_timing(
     config: &LtdcConfiguration,
     color: DsiColor,
     null_packet_size: u16,
+    polarities: DsiPolarities,
 ) {
+    // ST sets VSYNC, HSYNC and data enable active high (lcd.c:L272-L274), which
+    // in the DSI host's LPCR is polarity false (embassy's example:
+    // "DSI_VSYNC_ACTIVE_HIGH == 0") — the `DsiPanel` impls' polarity constants,
+    // mapped as upstream's `set_mode` maps them.
+    DSIHOST.lpcr().modify(|w| {
+        w.set_dep(polarities.dep);
+        w.set_hsp(polarities.hsp);
+        w.set_vsp(polarities.vsp);
+    });
+
     // "NullPacketSize = 0xFFF", "NumberOfChunks = 0" (lcd.c:L276-L277): the null
     // packet pads the remaining line time in burst mode. Both panels of this
     // board take 0xFFF — ST's one handle config — which is why the `DsiPanel`
