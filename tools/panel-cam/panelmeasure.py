@@ -90,63 +90,103 @@ def find_panel(img, threshold=None):
 
 
 def frame_quad(img, roi=None, reach=60):
-    """The corners of the outermost line of the `edges` card — the panel's first and last
-    row and column — read from the card's dark centre outward. The first bright pixel going
-    out from the centre is the line drawn 10 px in; the outer line is the outermost bright
-    pixel within `reach` of it (the two are 13-21 camera px apart at this bench's zooms, and
-    the bezel beyond is dark). The sides are read over the middle three fifths of the inner
-    rectangle only, so no corner or other side is read as a side, and each is fitted as a
-    line with the outliers dropped; the corners are where the lines meet. Earlier ways
-    failed on this bench: a quad from a saturated white screen sat 6% inside the panel,
-    the mean of the extreme bright pixels sat on the line 10 px in (2.5x zoom), and a
-    region from the white card cut off a corner. `roi`, if given, is where the card's
-    centre is looked for; the frame's centre otherwise."""
+    """The corners of the outer line of the `edges` card — the panel's first and last row and
+    column, by the centres of their pixels — read from the card's dark centre outward.
+
+    Along each row of the middle three fifths of the card (and each column), going out from
+    the centre: the first line that lights up is the one drawn 10 px in, the next is the
+    outer line. Each line's place is the centre of its light — the mean of the luminance over
+    the line and a little of the dark beside it, less that dark — which a symmetric blur does
+    not move, where it moves the place where a threshold is crossed. The sides are fitted as
+    lines with the outliers dropped; the corners are where the lines meet, not rounded.
+
+    `roi`, if given, is where the card's centre is looked for; the frame's centre otherwise.
+
+    How this was found wrong (2026-12-22, on a photograph made from the render, with the
+    corners known): the search "beyond the inner line" started one pixel short of leaving it,
+    and took the bright pixel nearest the inner line for left and top — the inner line
+    itself, 10 px into the panel — and, for right and bottom, a place counted back from the
+    end of the reach, some 40 px outside it. The rig of 2026-12-21 was not made with it: it
+    was taken from the white card, and put the corner mark 17 px from where it was drawn."""
     a = np.asarray(img.convert("RGB")).astype(float)
     lum = luminance(a) / 10000
-    level = np.percentile(lum, 99.5)
-    on = lum > 0.45 * level
+    thr = 0.45 * np.percentile(lum, 99.5)
     H, W = lum.shape
     cy, cx = ((roi[1] + roi[3]) // 2, (roi[0] + roi[2]) // 2) if roi is not None else (H // 2, W // 2)
-    if on[cy - 10:cy + 10, cx - 10:cx + 10].mean() > 0.2:
+    if (lum[cy - 10:cy + 10, cx - 10:cx + 10] > thr).mean() > 0.2:
         return None
 
-    def first_going(direction, fixed, start):  # the first bright pixel from `start` along a row or column
-        seg = (on[fixed, :start] if direction == "left" else on[fixed, start + 1:] if direction == "right"
-               else on[:start, fixed] if direction == "up" else on[start + 1:, fixed])
+    def first_going(direction, fixed, start):  # the first pixel past a threshold from `start` along a row or column
+        seg = (lum[fixed, :start] if direction == "left" else lum[fixed, start + 1:] if direction == "right"
+               else lum[:start, fixed] if direction == "up" else lum[start + 1:, fixed])
         if direction in ("left", "up"):
             seg = seg[::-1]
-        return (int(np.argmax(seg)) if seg.any() else None)
+        bright = np.nonzero(seg > thr)[0]
+        return int(bright[0]) if len(bright) else None
 
     # the inner rectangle, from the centre row and column
-    il = first_going("left", cy, cx); ir = first_going("right", cy, cx)
-    it = first_going("up", cx, cy); ib = first_going("down", cx, cy)
-    if None in (il, il, ir, it, ib) or not (il and ir and it and ib):
+    fl = first_going("left", cy, cx)
+    fr = first_going("right", cy, cx)
+    ft = first_going("up", cx, cy)
+    fb = first_going("down", cx, cy)
+    if fl is None or fr is None or ft is None or fb is None or not (fl and fr and ft and fb):
         return None
-    il, ir = cx - 1 - il, cx + 1 + ir
-    it, ib = cy - 1 - it, cy + 1 + ib
+    il, ir = cx - 1 - fl, cx + 1 + fr
+    it, ib = cy - 1 - ft, cy + 1 + fb
+
+    def outward(direction, fixed, p):
+        """The luminance from four pixels inward of `p` to `reach` pixels outward of it, in
+        that order; zero beyond the frame."""
+        span = (4, -reach - 1, -1) if direction in ("left", "up") else (-4, reach + 1, 1)
+        idx = p + np.arange(*span)
+        if direction in ("left", "right"):
+            return np.where((idx >= 0) & (idx < W), lum[fixed, np.clip(idx, 0, W - 1)], 0.0)
+        return np.where((idx >= 0) & (idx < H), lum[np.clip(idx, 0, H - 1), fixed], 0.0)
+
+    def outer_line(direction, fixed, p):
+        """The centre of the outer line along this row or column, as a distance outward from
+        `p` — the first pixel of the line 10 px in: past that line, over the dark, to the next."""
+        w = outward(direction, fixed, p)
+        on, runs, k = w > thr, [], 0
+        while k < len(on) and len(runs) < 2:
+            if on[k]:
+                start = k
+                while k < len(on) and on[k]:
+                    k += 1
+                runs.append((start, k))
+            else:
+                k += 1
+        if len(runs) < 2:
+            return None
+        centres = []
+        for start, end in runs:
+            lo = max(0, start - 3)
+            v = w[lo:end + 3]
+            v = v - v.min()
+            if v.sum() <= 0:
+                return None
+            centres.append(lo + float((v * np.arange(len(v))).sum() / v.sum()) - 4.0)
+        return centres[1]
+
     points = {"left": [], "right": [], "top": [], "bottom": []}
-
-    def outer(direction, fixed, inner):  # the outermost bright pixel within reach beyond the inner line
-        lo, hi = (inner - reach, inner) if direction in ("left", "up") else (inner + 1, inner + 1 + reach)
-        seg = (on[fixed, max(0, lo):hi] if direction in ("left", "right") else on[max(0, lo):hi, fixed])
-        if not seg.any():
-            return inner
-        return max(0, lo) + (len(seg) - 1 - int(np.argmax(seg[::-1])) if direction in ("left", "up") else int(np.argmax(seg[::-1])))
-
     for y in range(it + (ib - it) // 5, ib - (ib - it) // 5, 2):
         f = first_going("left", y, cx)
-        if f is not None:
-            points["left"].append((y, outer("left", y, cx - 1 - f)))
+        d = outer_line("left", y, cx - 1 - f) if f is not None else None
+        if d is not None:
+            points["left"].append((y, cx - 1 - f - d))
         f = first_going("right", y, cx)
-        if f is not None:
-            points["right"].append((y, outer("right", y, cx + 1 + f)))
+        d = outer_line("right", y, cx + 1 + f) if f is not None else None
+        if d is not None:
+            points["right"].append((y, cx + 1 + f + d))
     for x in range(il + (ir - il) // 5, ir - (ir - il) // 5, 2):
         f = first_going("up", x, cy)
-        if f is not None:
-            points["top"].append((x, outer("up", x, cy - 1 - f)))
+        d = outer_line("up", x, cy - 1 - f) if f is not None else None
+        if d is not None:
+            points["top"].append((x, cy - 1 - f - d))
         f = first_going("down", x, cy)
-        if f is not None:
-            points["bottom"].append((x, outer("down", x, cy + 1 + f)))
+        d = outer_line("down", x, cy + 1 + f) if f is not None else None
+        if d is not None:
+            points["bottom"].append((x, cy + 1 + f + d))
     if min(len(v) for v in points.values()) < 20:
         return None
 
@@ -165,7 +205,9 @@ def frame_quad(img, roi=None, reach=60):
         a_, b_ = v
         c_, d_ = h_
         x = (a_ * d_ + b_) / (1 - a_ * c_)
-        return [int(round(x)), int(round(c_ * x + d_))]
+        # Not rounded: the lines were fitted to a hundredth of a pixel, and a corner rounded
+        # to the whole pixel moves the rectified panel by up to half of one.
+        return [round(float(x), 3), round(float(c_ * x + d_), 3)]
 
     L, R, T, B = (line(points[k]) for k in ("left", "right", "top", "bottom"))
     return [meet(L, T), meet(R, T), meet(R, B), meet(L, B)]
@@ -181,13 +223,56 @@ def homography(src, dst):
     return np.linalg.solve(np.array(m, dtype=float), np.array(b, dtype=float))
 
 
+def warp(a, coeffs, size, rows=128):
+    """`a` (height, width, channels) resampled to `size` through PIL's eight perspective
+    coefficients — but exactly: each output pixel takes what lies where the coefficients put
+    it, by a cubic through the sixteen pixels around that place, with no fixed point in
+    between. Beyond the source: black.
+
+    Not PIL's `transform`, which takes the same coefficients: that places a line by the
+    fraction of its position — a fifth of a pixel out at 1.3 times, more than a pixel at 3.4
+    (2026-12-23, Pillow 10.2; `tools/panel-cam/tests` measures it). It was what rectified the
+    bench's photographs."""
+    A, B, C, D, E, F, G, H = (float(c) for c in coeffs)
+    w, h = size
+    sh, sw = a.shape[:2]
+    out = np.zeros((h, w) + a.shape[2:], dtype=float)
+    xs = np.arange(w, dtype=float)
+
+    def cubic(t):  # Catmull-Rom, as PIL's bicubic: the weights of the pixels at -1, 0, 1, 2
+        return (-0.5 * t ** 3 + t ** 2 - 0.5 * t, 1.5 * t ** 3 - 2.5 * t ** 2 + 1.0,
+                -1.5 * t ** 3 + 2.0 * t ** 2 + 0.5 * t, 0.5 * t ** 3 - 0.5 * t ** 2)
+
+    def at(y, x):  # the source at integer indices, black beyond it
+        ok = (y >= 0) & (y < sh) & (x >= 0) & (x < sw)
+        return np.where(ok[..., None], a[np.clip(y, 0, sh - 1), np.clip(x, 0, sw - 1)], 0.0)
+
+    for y0 in range(0, h, rows):
+        y = np.arange(y0, min(h, y0 + rows), dtype=float)[:, None] + np.zeros_like(xs)[None, :]
+        x = xs[None, :] + np.zeros_like(y)
+        den = G * x + H * y + 1.0
+        u, v = (A * x + B * y + C) / den, (D * x + E * y + F) / den
+        u0, v0 = np.floor(u).astype(int), np.floor(v).astype(int)
+        wx, wy = cubic(u - u0), cubic(v - v0)
+        acc = np.zeros((y.shape[0], w) + a.shape[2:], dtype=float)
+        for m, wm in enumerate(wy):  # along the rows, then down the columns: separable
+            row = sum(at(v0 + m - 1, u0 + n - 1) * wx[n][..., None] for n in range(4))
+            acc += wm[..., None] * row
+        out[y0:y0 + y.shape[0]] = acc
+    return out
+
+
 def rectify(img, quad, size=(PANEL_W, PANEL_H)):
     """The panel as if looked at straight on, at the framebuffer's size. `quad` is the
     panel's corners in the order that maps to the framebuffer's: top-left, top-right,
-    bottom-right, bottom-left. (Which order that is, the rig file says: see `orient`.)"""
+    bottom-right, bottom-left. (Which order that is, the rig file says: see `orient`.)
+    Resampled by `warp`, exactly. `img` is an image or the array of one (`orient`, which
+    rectifies the same photograph eight times, passes the array it has already made)."""
     dst = [(0, 0), (size[0] - 1, 0), (size[0] - 1, size[1] - 1), (0, size[1] - 1)]
     coeffs = homography(quad, dst)
-    return img.convert("RGB").transform(size, Image.PERSPECTIVE, tuple(coeffs), Image.BICUBIC), coeffs
+    a = np.asarray(img.convert("RGB")) if not isinstance(img, np.ndarray) else img
+    out = warp(a.astype(float, copy=False), coeffs, size)
+    return Image.fromarray(np.clip(np.rint(out), 0, 255).astype(np.uint8)), coeffs
 
 
 def turned(quad, roll, mirror):
@@ -203,10 +288,11 @@ def orient(img, quad, ref):
     reference image on where the ink is: (score, roll, mirror, image)."""
     r = np.asarray(ref.convert("L")).astype(float)
     r = (r - r.mean()) / (r.std() + 1e-9)
+    a = np.asarray(img.convert("RGB")).astype(float)
     best = None
     for mirror in (False, True):
         for roll in range(4):
-            t, _ = rectify(img, turned(quad, roll, mirror))
+            t, _ = rectify(a, turned(quad, roll, mirror))
             x = np.asarray(t.convert("L")).astype(float)
             x = (x - x.mean()) / (x.std() + 1e-9)
             score = float((x * r).mean())

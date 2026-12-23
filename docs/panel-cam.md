@@ -23,12 +23,13 @@ on 2026-12-21; the measures below are from that day's runs.
 | Piece | Where | What it does |
 | --- | --- | --- |
 | `tools/panel-cam/server.py` + `index.html` + `jsQR.js` | host; the page in the phone's Chrome | `grab?kind=still` (the camera's own 4000×3000 photograph), `grab?kind=video` (a 1920×1440 frame of the preview), `control?zoom=&ev=&crop=&native=&decode=&record=&mark=`, `decodes.jsonl` (one line a decode: the page's clock, the text, the decode's time), `recording-*.webm`, `capabilities.json` |
-| `tools/panel-cam/panelmeasure.py` | host | the rig file (the panel's corners in a photograph and its turn), rectification of a photograph to the 480×800 panel, the shift of a photograph against a render |
+| `tools/panel-cam/panelmeasure.py` | host | the rig file (the panel's corners in a photograph and its turn), the panel's frame read off a photograph (`frame_quad`), rectification of a photograph to the 480×800 panel (`rectify`, by `warp`), the shift of a photograph against a render |
 | `tools/panel-cam/camcalib.py` | host | the rig file from three photographs: the white card (where to look), the `edges` card (the panel's own boundary), the `corner` card (which way is upright) |
 | `tools/panel-cam/panelbench.py` | host | the fifteen measuring cards, measured: Markdown and `measure.json` |
 | `tools/panel-cam/qr-check.py`, `qr-rate.py`, `qr-tearing.py`, `qr-crop.py` | host | QR codes: from photographs, from the page's decodes, from a recording frame by frame; and where to crop |
 | `tools/panel-cam/qr-matrices.py` | host | the QR codes the examples show, as module bits |
 | `tools/panel-cam/bench/` | the bench host | `env.sh` (where things are), `cam-session.sh` (one signed hold: the page up, the torch off, then a command), `cam-follow.sh` (flash a firmware that says `HOLD <name>` and photograph each hold), `bench-run.sh` (calibrate, the DSI patterns, the cards in both formats, the report), `phase2-run.sh` (LEDs, DSI patterns, static QR), `qr-session.sh` + `qr-stream-run.sh` (calibrate, the stream decoded and recorded, both reports), `qr-diag.sh` (what the video sees of a held code, the recorder), `latency-run.sh` (the latency firmware recorded at zoom 1) |
+| `tools/panel-cam/tests/` | host; CI | the tools against their inputs' known truth: the renders, and photographs made from them ([below](#the-tools-without-a-camera)) |
 | `hil-screens::bench` | firmware (host-testable) | the measuring cards |
 | `examples/white_card.rs`, `panel_bench.rs`, `panel_bench_565.rs`, `dsi_pattern.rs`, `qr_static.rs`, `qr_stream.rs`, `led_probe.rs`, `latency.rs` | firmware | what the camera looks at |
 
@@ -44,6 +45,47 @@ exposure; `capabilities.json` says what the camera allows. On this S20: zoom 1�
 exposure compensation −2 to +2, and a fixed exposure is refused (its settings never
 change). The bench runs at **zoom 2.5 and −2 stops**; why is under
 [exposure](#exposure).
+
+## The tools, without a camera
+
+The tools are checked against two kinds of image whose truth is known, neither needing a
+camera (`tools/panel-cam/tests`, in CI's `hil-screens` job):
+
+- **the renders.** Every measure on its own card as the host drew it — a flawless input,
+  so whatever it gets wrong is its own fault, and no camera's.
+- **photographs made from the renders.** A card standing where the test says in a dark
+  frame, at the bench's zooms (1.3 and 3.4 camera pixels to the panel's one), tilted,
+  blurred and noisy. The frame read off one (`frame_quad`) is checked against where the
+  card was put, and the tilt is taken out again (`rectify`) and the rulers read.
+
+    cargo run -p hil-screens --features std --example render
+    python -m unittest discover -s tools/panel-cam/tests
+
+Run for the first time on 2026-12-22, they found three things, none of which a day of
+photographs had shown:
+
+- **`frame_quad` had never worked.** It read the panel's left and top edges at the line
+  10 px in, and the right and bottom ones some 40 px outside the panel (31 px at the
+  corners, on a photograph whose corners were known). The rig of 2026-12-21 was not made
+  with it: that was the white card's corners, and the rectified panel was 12 px off and
+  13 per cent small (the corner mark read `[58.1, 57.8]` for one drawn at (70, 70), its
+  area 1.28 times the drawn one; the rulers found half their ticks, about a pixel out).
+  It now reads each line by the centre of its light — which a symmetric blur does not
+  move — fits the sides, and returns the corners unrounded: within 0.05 px of the truth at
+  both zooms.
+- **The grating period was a harmonic on a flawless card.** The gratings are one-pixel
+  lines every N pixels, and a line train's spectrum is flat: every harmonic as tall as the
+  fundamental. The tallest bin is not the period — `across` at 8 and 16 px read 4.0 on the
+  render. On photographs the blur had hidden it (8.5 and 16.9 that day). The lowest strong
+  peak of which the others are harmonics is taken now.
+- **The rectification's sampler placed a line by the fraction of its position.** PIL's
+  `Image.transform`, which `rectify` used, puts a magnified line 0.08–0.20 px out at 1.3
+  times and more than a pixel at 3.4, by where it falls between pixels (Pillow 10.2,
+  measured in the tests). `rectify` resamples exactly now (`warp`): each pixel by a cubic
+  through the sixteen around the place the coefficients give it.
+
+Not seen by any of this: a real lens, a real sensor, the panel's own scan. Those remain
+the camera's, and the bench's day.
 
 ## The measuring cards
 
@@ -247,6 +289,15 @@ within the recorded noise: white unclipped at 143–152, the grey axis and the t
 monotonic, the eight bars in order, the outer one-pixel line seen; v10 at 7 px and v13 at
 6 px decoded and nothing at 5, 4 or 3; the stream's counts about 78 of 80 and 91 of 160
 swapped; the latency mean within a few milliseconds of 38.
+
+Some readings will differ from that day for the tools' sake, and are not the panel's
+([the tools, without a camera](#the-tools-without-a-camera)): the rig is to be the
+`edges` card's own frame, read to a hundredth of a pixel, where that day's was the white
+card's corners. Expect the corner mark at (70, 70) within a pixel and its area at 1.0,
+where the day read `[58.1, 57.8]` and 1.28; and every ruler tick found within a few
+tenths of a pixel, where the day found 12 of 24 and 20 of 40, about a pixel out. The
+levels — white, the ramps, the bars, the gratings' modulation — are what the re-run
+compares with the day.
 
 ### Then: the pipeline, on what the ecosystem has
 
