@@ -238,6 +238,7 @@ Tests: `usb_init`, `usb_cdc_init`, `usb_cdc_echo`. The echo test requires the ho
 
 | Commit | Branch | Notes |
 |--------|--------|-------|
+| `v0.4.0` | `main` | `PanelDetection`: what the board said when it was asked which panel it carries — `Board::panel_detection()` and `DisplayCtrl::panel_detection()`, a detection told from the fallback that looked like it (#72) — and `hw_diag` asserts a read-detected panel (#69). Board-run on `93f87a3`: `hw_diag` 39/39, `PANELDET probed=true controller=NT35510` (Test Date: 2026-12-23, the night). Pin it: `tag = "v0.4.0"`. For any caller on `BoardHint::Auto`, and for the battery: a probe that stops answering fails it now. |
 | `v0.3.1` | `main` | The fix of `v0.3.0`'s one regression — every DCS read was unreadable (#67) — with `panel_regs` the battery's fifth suite; board-run 32/32 on `d774058` (Test Date: 2026-12-23, the evening). Pin it: `tag = "v0.3.1"`. Consumers that force the panel are unaffected by the regression and may stay on `v0.3.0`; any that read, or use `BoardHint::Auto`, take `v0.3.1`. |
 | `v0.3.0` | `main` | The 2026-12-23 release, and the first tag: the camera bench, the microphones, the datasheet audit, `DsiPanel` (upstream's trait by shape). Board-run the same day, 31/31 through the wrapper, on the candidate tree (Test Date: 2026-12-23). Pin it: `tag = "v0.3.0"`. |
 | `40f17e5` | `main` | BSP production pass complete: Board::try_new, EdgeFilter::default, DsiTimeout split, SDRAM soundness, example hygiene. All code changes done; HIL pending. |
@@ -257,7 +258,7 @@ Tests: `usb_init`, `usb_cdc_init`, `usb_cdc_echo`. The echo test requires the ho
 | `a407fcd` | `feat/hil-tests` | HIL test suite + USART6 UART module. **Used by micronuts firmware** |
 | `31b81d4` | `main` | Full test suite, CI, USB stress test, zero warnings |
 
-Pin a release, the newest tag (`v0.3.0`); `main` is where the next one is cut from. The `feat/hil-tests` branch adds HIL test infrastructure but is functionally equivalent for library use.
+Pin a release, the newest tag (`v0.4.0`); `main` is where the next one is cut from. The `feat/hil-tests` branch adds HIL test infrastructure but is functionally equivalent for library use.
 
 ## Hardware Test Evidence
 
