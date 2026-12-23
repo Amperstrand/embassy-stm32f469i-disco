@@ -228,3 +228,58 @@ the layer shows again.
 
 - The fork's own runner on the reviewed crate (`nt35510`'s sample under this BSP).
 - Anything about the panel at its pixel pitch, or an absolute colour or luminance.
+
+## When the camera returns
+
+The owner's order of 2026-12-23: the regression re-run first, then the calibration
+report. Software only, on the phone the bench has — no new hardware is assumed. The
+photographs stm32-rs/stm32f4xx-hal#866 owes, and the OTM8009A's board run (which needs
+the B01 board as well), come when they can.
+
+### First: the regression re-run
+
+The battery of 2026-12-21 — the fifteen cards in RGB888 and RGB565, the DSI host's
+patterns, QR static and the stream, the latency — on `main`, every number laid beside
+`docs/evidence/camera-bench-2026-12-21.md`. This is the proof that #52–#61 preserved
+what was measured: the `DsiPanel` alignment above all, which moved every timing and
+polarity register's source without changing a value. Acceptance is the same readings
+within the recorded noise: white unclipped at 143–152, the grey axis and the three ramps
+monotonic, the eight bars in order, the outer one-pixel line seen; v10 at 7 px and v13 at
+6 px decoded and nothing at 5, 4 or 3; the stream's counts about 78 of 80 and 91 of 160
+swapped; the latency mean within a few milliseconds of 38.
+
+### Then: the pipeline, on what the ecosystem has
+
+The tools here are hand-rolled on numpy and PIL — `find_panel`, `frame_quad`'s
+line-fitting, `homography`, `rectify`, `highpass`. Each has a maintained equivalent:
+
+- **scrcpy** (`--video-source=camera`, 30–120 frames a second over ADB) replaces the
+  Chrome page for automated runs: no browser, no taps, a recording to a file for
+  frame-accurate analysis, and the exposure locked by `adb shell` so frames compare.
+  The page stays for a person at the panel.
+- **OpenCV** (`opencv-python-headless`): a one-time lens calibration of the phone
+  (`cv2.calibrateCamera` against a Charuco board in the panel's plane) — the tools
+  assume a pinhole, and the panel's edges are where that is least true; **ArUco tags
+  drawn by the firmware at the panel's corners** (one more `hil-screens` card) so
+  `solvePnP` gives the pose and `warpPerspective` with the distortion model gives a
+  rectification that is metric to the pixel; `cornerSubPix` for the one-pixel line.
+- **scipy**: the spectrum of a frame series — the tear rate as a statistic rather than
+  a count, and the backlight's PWM from a 240-frames-a-second slow-mo file read offline.
+- **colour-science**: the grey ramp and the three colour ramps under locked exposure,
+  fitted — gamma, linearity residuals, channel crosstalk. Relative, and said to be:
+  the phone is not a colorimeter ("What the camera can and cannot say" above).
+
+### The report
+
+`tools/panel-cam/calibrate.py`, through the pipeline above, writes
+`docs/evidence/calibration-<date>.md`: the rectification's residual in pixels, the
+gamma fit, the ramps' monotonicity, the primaries as ratios, the tear and PWM numbers —
+and keeps a golden set of rectified cards that later runs `absdiff` against. That is the
+regression harness in CI-ready form: a camera lane can hang off a self-hosted runner the
+day one exists, as embassy-rs does with boards.
+
+### What this does not buy
+
+Absolute luminance and chromaticity — a colorimeter's job; a used USB one with
+ArgyllCMS's `spotread` is the small next step, if the owner ever wants it. And nothing
+at the panel's pixel pitch: the camera has 3.4 pixels to the panel's one.
