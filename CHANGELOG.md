@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`PanelDetection`: what the board said when it was asked which panel it
+  carries.** `DisplayCtrl::panel_detection()` and `Board::panel_detection()`
+  answer `Probed(controller)`, `FellBack { attempts, first_mismatch }` or
+  `Forced(controller)`. Until now a detection and a fallback both came back as
+  `LcdController::Nt35510` — to the caller and to the battery alike — so the
+  battery's suites built with `BoardHint::Auto` passed either way: the silence
+  that let a day of unreadable reads go unseen (#67, #69). `detect_panel`
+  returns it (it is not re-exported at the crate root; nothing outside the
+  crate called it). `hw_diag`, which builds with `Auto`, now asserts a
+  read-detected panel and prints how the probe went (`PANELDET …`), so the
+  battery goes red on that path too. **On the board** (tree `fae7c5d`, and
+  again on the rebased `93f87a3`; 2026-12-23): `hw_diag` 39/39, `PANELDET probed=true controller=NT35510` —
+  under `Auto` the panel is detected by a read, the first run to show it since
+  #67 fixed the read loop.
+
 ### Fixed
 
 - `mics::SAMPLE_HZ` was twice the rate the board reads: 39,062 for 19,531. The

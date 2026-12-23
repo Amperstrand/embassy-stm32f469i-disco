@@ -16,7 +16,9 @@ use crate::dsi::{configure_dsi_host, configure_dsi_video_timing, DsiColor, DsiHo
 use crate::framebuffer::framebuffer_from_bytes;
 use crate::framebuffer::FramebufferView;
 use crate::ltdc::{configure_ltdc, configure_ltdc_layer};
-use crate::panel::{detect_panel, init_panel, panel_timing, BoardHint, LcdController};
+use crate::panel::{
+    detect_panel, init_panel, panel_timing, BoardHint, LcdController, PanelDetection,
+};
 pub use crate::sdram::{SdramCtrl, SDRAM_SIZE_BYTES};
 
 #[cfg(feature = "defmt")]
@@ -240,6 +242,9 @@ pub struct DisplayCtrl<'d, F: DisplayFormat = Argb8888> {
     _ltdc: Ltdc<'d, peripherals::LTDC>,
     dsi: dsihost::DsiHost<'d, peripherals::DSIHOST>,
     orientation: DisplayOrientation,
+    /// How the panel's controller was arrived at: read off the board, assumed,
+    /// or forced (#69).
+    detection: PanelDetection,
     _format: core::marker::PhantomData<F>,
 }
 
@@ -318,11 +323,12 @@ impl<'d, F: DisplayFormat> DisplayCtrl<'d, F> {
         dsi.enable_wrapper_dsi();
         block_for(Duration::from_millis(120));
 
-        let controller = match hint {
-            BoardHint::ForceOtm8009a => LcdController::Otm8009a,
-            BoardHint::ForceNt35510 => LcdController::Nt35510,
+        let detection = match hint {
+            BoardHint::ForceOtm8009a => PanelDetection::Forced(LcdController::Otm8009a),
+            BoardHint::ForceNt35510 => PanelDetection::Forced(LcdController::Nt35510),
             BoardHint::Auto => detect_panel(&mut DsiHostAdapter::new(&mut dsi), hint),
         };
+        let controller = detection.controller();
 
         #[cfg(feature = "defmt")]
         defmt::info!("DC::new: detect_panel done");
@@ -370,6 +376,7 @@ impl<'d, F: DisplayFormat> DisplayCtrl<'d, F> {
             _ltdc: ltdc,
             dsi,
             orientation,
+            detection,
             _format: core::marker::PhantomData,
         })
     }
@@ -427,6 +434,17 @@ impl<'d, F: DisplayFormat> DisplayCtrl<'d, F> {
     pub fn dsi(&mut self) -> &mut dsihost::DsiHost<'d, peripherals::DSIHOST> {
         &mut self.dsi
     }
+    /// What the panel said when it was asked which controller it is — and,
+    /// for a forced hint, that it was not asked (#69).
+    ///
+    /// A caller on [`BoardHint::Auto`] can tell a detection
+    /// ([`PanelDetection::Probed`]) from the silent default
+    /// ([`PanelDetection::FellBack`]); before this both came back as
+    /// [`LcdController::Nt35510`].
+    pub fn panel_detection(&self) -> PanelDetection {
+        self.detection
+    }
+
     /// Returns the current display orientation.
     pub fn orientation(&self) -> DisplayOrientation {
         self.orientation

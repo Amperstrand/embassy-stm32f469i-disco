@@ -51,9 +51,16 @@ that a read can never move the picture *between* the read and the restart.
 
 ## DSI Panel Auto-Detection
 
-**Issue:** DSI reads may fail during panel auto-detection (3/3 retries).
+**Issue:** DSI reads failed during panel auto-detection (3/3 retries) until
+2026-12-23. The causes and the fixes are in `AGENTS.md`, "DSI Probe Reads".
 
-**Workaround:** Use `BoardHint::ForceNt35510` or `BoardHint::ForceOtm8009a` to skip the probe and use a known panel type.
+**State:** on the board the probe under `BoardHint::Auto` detects the panel by a
+read — `hw_diag` asserts it (`PANELDET probed=true controller=NT35510`). What the
+probe answered is `Board::panel_detection()`: `Probed(..)`, `FellBack { .. }` or
+`Forced(..)`. A fallback is no longer silent.
+
+**To skip the probe anyway** — a board whose panel is known, or a host that must
+not read in video mode: use `BoardHint::ForceNt35510` or `BoardHint::ForceOtm8009a`.
 
 ```rust
 // The Board facade: display, touch, LEDs, button and the boot BIST in one call

@@ -216,7 +216,7 @@ See `examples/async_cdc_minimal.rs` for a complete USB CDC example.
 
 ## Known Issues
 
-- **DSI reads** answer on the board (`panel_regs`, `v0.3.1`), but `BoardHint::Auto`'s probe is not shown to detect by them yet, and it falls back to NT35510 silently. Use `BoardHint::ForceNt35510` until it is (#69).
+- **DSI reads** answer on the board: the registers (`panel_regs`, `v0.3.1`) and `BoardHint::Auto`'s probe, which `hw_diag` asserts (#69). If a probe ever falls back, `Board::panel_detection()` returns `FellBack` and the battery fails. `BoardHint::ForceNt35510` still skips the probe where the panel is known.
 - **probe-rs** breaks USB enumeration. Use `st-flash` for USB CDC testing.
 - **FT6X06** reports phantom touches at screen edges. Use `EdgeFilter::default_ft6x06()` to filter them.
 

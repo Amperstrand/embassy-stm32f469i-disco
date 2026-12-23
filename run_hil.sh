@@ -118,7 +118,7 @@ do_list() {
     echo ""
     echo "Phase 2: RTT Example Tests (5 suites)"
     echo "  extensive_hw_test (~39 tests, comprehensive hardware test)"
-    echo "  hw_diag (~38 tests, on-screen diagnostics)"
+    echo "  hw_diag (~39 tests, on-screen diagnostics)"
     echo "  board_blinky (smoke test, LED blink)"
     echo "  test_visual_interactive (8 tests, interactive display+touch, 10min timeout)"
     echo "  panel_regs (DCS reads, judged by their proof line: PANELREG .. = <hex>)"

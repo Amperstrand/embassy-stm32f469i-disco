@@ -5,7 +5,7 @@ use embassy_stm32::peripherals;
 use embassy_stm32::{Peri, Peripherals};
 
 use crate::bist::{BootTestResults, TestResult};
-use crate::{BoardHint, DisplayCtrl, TouchCtrl};
+use crate::{BoardHint, DisplayCtrl, PanelDetection, TouchCtrl};
 
 /// Errors that can occur during [`Board::try_new`] initialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +76,13 @@ pub struct Board {
 }
 
 impl Board {
+    /// What the panel said when it was asked which controller it is: a
+    /// detection told from the default assumed in silence, which
+    /// [`BoardHint::Auto`] could not before (#69).
+    pub fn panel_detection(&self) -> PanelDetection {
+        self.display.panel_detection()
+    }
+
     /// Initialize SDRAM, display, touch controller, LEDs, and user button.
     ///
     /// Consumes I2C1 (PB8/PB9) for the touch controller.
