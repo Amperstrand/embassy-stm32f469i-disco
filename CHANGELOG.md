@@ -116,6 +116,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `usb-loadtest`'s unused dependencies, which had `main`'s `machete` job red
+  since it was added on 2026-12-22: `embassy-sync` is removed (the spike
+  builds without it); `cortex-m` and `cortex-m-rt` are kept and listed in
+  `[package.metadata.cargo-machete]` with the reason each is load-bearing
+  without a path into it from the source - the first for its
+  `critical-section-single-core` feature, the second because
+  `#[embassy_executor::main]` expands to a path naming it. Each was tried by
+  building the spike without it.
 - `run_hil.sh` finds each USB example's port by the VID:PID its own descriptor
   names (`c0de:cafe` for the echo, `16c0:27dd` for the stress), waits for it to
   enumerate, and when nothing answers lists the host's ACM devices by name. It
