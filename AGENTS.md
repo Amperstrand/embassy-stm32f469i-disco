@@ -364,6 +364,44 @@ nothing answers; the numbers quoted above are the second run's.
 
 Not run: anything a person must judge with eyes or a finger.
 
+### Test Date: 2026-12-23 — the battery on the DsiPanel tree, through the wrapper
+
+Nobody at the panel; one hold on `f469-specter-film` through `tools/hil/bench.py`,
+signed `embassy-stm32f469i-disco#51~est=45m~run_hil (all phases)`, released by the
+wrapper. Tree `68dd040` (= `main` at `62019c0`: the stack of #52–#59, the datasheet
+audit's fixes and the `DsiPanel` alignment). Report `hil-results/report_20261223_113955.txt`.
+
+| Phase | Result | Tests | Notes |
+|-------------|--------|-------|-------|
+| **Phase 1: embedded-test (`on_target`, probe-rs)** | PASS | 26/26 | |
+| **Phase 2 (RTT)** `extensive_hw_test` | PASS | 21/21 automated | its visual phase needs a person (`--interactive`) |
+| **Phase 2 (RTT)** `hw_diag` | PASS | 38/38 | LEDs, GPIO, timers, RNG, ADC, UART, DMA, SDRAM, display, touch — the display brought up through the `DsiPanel` path |
+| **Phase 2 (RTT)** `board_blinky` | PASS | | |
+| **Phase 2 (RTT)** `test_visual_interactive` | SKIP | — | needs a person at the panel (#40) |
+| **Phase 3 (USB)** `async_cdc_minimal`, the echo check | PASS | 20/20 | on `/dev/ttyACM3`, by the example's own VID:PID |
+| **Phase 3 (USB)** `test_usb_cdc_stress` | PASS | 599 packets | 150+150+150+149, every one OK |
+
+The whole battery ran in two minutes and fourteen seconds. What the run found in the
+harness, fixed in the same change: the wrapper resolved the board's ST-Link from the
+place and launched `run_hil.sh` two seconds after the acquire, and the acquire
+re-attaches the ST-Link (it leaves the local bus and comes back through the place), so
+`run_hil.sh`'s first act — `probe-rs list` — answered "No debug probe detected" while
+the probe listed a minute later; the wrapper now waits for the probe to be visible
+before it launches, as its backup path already did. And the summary table drew a suite
+skipped by name in the failure colour while its totals and the report file said
+skipped; it now says SKIP.
+
+What this pays of the "Merged without a board run" ledger: the RTT phases ran over
+`hw_diag` on the converted tree and the USB phase over `async_cdc_minimal`; the `CI`
+jobs' first runs are green since #56. Still owed a board: the `display_hybrid`,
+`display_touch`, `display_touch_rgb565` and `test_display_interactive` examples (none
+is in the battery), the `bringup/nt35510_register_probe`, the mics examples' spectrum
+on `heapless` 0.9, and everything that reaches the OTM8009A (which needs the B01
+board as well) — issue #51.
+
+Not run: anything a person must judge with eyes or a finger (#40); the camera was not
+on the bench.
+
 ### Test Date: 2026-03-26
 
 Testing performed by the **micronuts** firmware (Amperstrand/micronuts), which depends on this BSP for display, SDRAM, and touch initialization. The BSP's own test suite is built but not yet run independently on hardware.
@@ -552,6 +590,9 @@ lint-clean and host-tested, and is owed a board run at the next HIL window:
   `display_touch_rgb565`, `hw_diag`, `test_display_interactive`,
   `bringup/nt35510_register_probe`). Behavior is unchanged on the success
   path; the constructors now take the fallible route and `expect` on error.
+  **Update (2026-12-23): `hw_diag` (38/38) and `async_cdc_minimal` (20/20)
+  ran on the board through the wrapper on tree `68dd040`; the other five
+  are not in the battery and remain owed (issue #51).**
 - **The `heapless` dev-dependency move 0.8 → 0.9.4** (the only lock entry
   that moved; nine RUSTSEC unsound advisories cleared). The `mics` and
   `bringup/nt35510_register_probe` examples compile against 0.9 — the mics
