@@ -29,7 +29,7 @@ on 2026-12-21; the measures below are from that day's runs.
 | `tools/panel-cam/qr-check.py`, `qr-rate.py`, `qr-tearing.py`, `qr-crop.py` | host | QR codes: from photographs, from the page's decodes, from a recording frame by frame; and where to crop |
 | `tools/panel-cam/qr-matrices.py` | host | the QR codes the examples show, as module bits |
 | `tools/panel-cam/bench/` | the bench host | `env.sh` (where things are), `cam-session.sh` (one signed hold: the page up, the torch off, then a command), `cam-follow.sh` (flash a firmware that says `HOLD <name>` and photograph each hold), `bench-run.sh` (calibrate, the DSI patterns, the cards in both formats, the report), `phase2-run.sh` (LEDs, DSI patterns, static QR), `qr-session.sh` + `qr-stream-run.sh` (calibrate, the stream decoded and recorded, both reports), `qr-diag.sh` (what the video sees of a held code, the recorder), `latency-run.sh` (the latency firmware recorded at zoom 1) |
-| `tools/panel-cam/tests/` | host | the tools against their inputs' known truth: the renders, and photographs made from them ([below](#the-tools-without-a-camera)) |
+| `tools/panel-cam/tests/` | host; CI | the tools against their inputs' known truth: the renders, and photographs made from them ([below](#the-tools-without-a-camera)) |
 | `hil-screens::bench` | firmware (host-testable) | the measuring cards |
 | `examples/white_card.rs`, `panel_bench.rs`, `panel_bench_565.rs`, `dsi_pattern.rs`, `qr_static.rs`, `qr_stream.rs`, `led_probe.rs`, `latency.rs` | firmware | what the camera looks at |
 
@@ -49,7 +49,7 @@ change). The bench runs at **zoom 2.5 and −2 stops**; why is under
 ## The tools, without a camera
 
 The tools are checked against two kinds of image whose truth is known, neither needing a
-camera (`tools/panel-cam/tests`):
+camera (`tools/panel-cam/tests`, in CI's `hil-screens` job):
 
 - **the renders.** Every measure on its own card as the host drew it — a flawless input,
   so whatever it gets wrong is its own fault, and no camera's.

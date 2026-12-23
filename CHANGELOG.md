@@ -39,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `tools/panel-cam/tests`: 26 tests of the camera tools without a camera — every measure
   on its own render, and the geometry on photographs made from the renders at known
-  places.
+  places. Run in CI by the `hil-screens` job after it writes the renders.
 
 ### Documentation
 
