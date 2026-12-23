@@ -287,7 +287,12 @@ impl<'d, F: DisplayFormat> DisplayCtrl<'d, F> {
         };
         let timing = panel_timing(configured_for, orientation);
         configure_dsi_host(&mut dsi)?;
-        configure_dsi_video_timing(&timing.ltdc, F::dsi_color(), timing.null_packet_size);
+        configure_dsi_video_timing(
+            &timing.ltdc,
+            F::dsi_color(),
+            timing.null_packet_size,
+            timing.dsi_polarities,
+        );
 
         #[cfg(feature = "defmt")]
         defmt::info!("DC::new: dsi init done (not yet enabled)");
@@ -335,7 +340,12 @@ impl<'d, F: DisplayFormat> DisplayCtrl<'d, F> {
             );
             dsi.disable();
             let timing = panel_timing(controller, orientation);
-            configure_dsi_video_timing(&timing.ltdc, F::dsi_color(), timing.null_packet_size);
+            configure_dsi_video_timing(
+                &timing.ltdc,
+                F::dsi_color(),
+                timing.null_packet_size,
+                timing.dsi_polarities,
+            );
             configure_ltdc(&mut ltdc, &timing.ltdc);
             dsi.enable();
             block_for(Duration::from_millis(120));

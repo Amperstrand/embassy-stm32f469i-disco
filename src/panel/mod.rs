@@ -31,6 +31,13 @@ pub use otm8009a::Otm8009aPanel;
 /// the panel's own header says it should (the NT35510's header swaps, the
 /// OTM8009A's does not).
 ///
+/// The polarity constants are the **DSI's**, as upstream reads them: its
+/// `DsiHost::set_mode<Panel>` writes them into the host's `LPCR` with
+/// `ActiveHigh => false` and `ActiveLow => true` — ST's own encoding, "DSI_VSYNC_ACTIVE_HIGH
+/// == 0" (lcd.c:L206-L208). The polarities of the LTDC-to-DSI link are a different
+/// thing and live in [`DsiPanel::ltdc_config`]'s default, hardcoded, as upstream's
+/// default hardcodes its own.
+///
 /// Two divergences from upstream's shape, both forced by the pinned release
 /// and both to be deleted on wave day:
 ///
@@ -40,14 +47,14 @@ pub use otm8009a::Otm8009aPanel;
 ///   no async panel init (its bring-up is deliberately blocking, in board
 ///   order), and its panels are initialised per orientation, which upstream's
 ///   trait does not carry.
-/// - `ltdc_config()`'s default maps the polarity constants into the
-///   configuration. Upstream's default hardcodes `ActiveLow` for the three and
-///   `FallingEdge` for the pixel clock, with the note that "the polarities are
-///   set for communication between LTDC and DSIHOST and are not the values
-///   specific to the panel" — its panels' constants feed the DSI side. This
-///   BSP's LTDC-to-DSI polarities are board-proven as they are (the audit of
-///   2026-12-22 verified them against ST's board file), so they are stated as
-///   the constants and mapped, not hardcoded.
+/// - `ltdc_config()`'s default hardcodes **this board's** LTDC-to-DSI link
+///   polarities. Upstream's default hardcodes its own (`ActiveLow` for the
+///   three, `FallingEdge` for the pixel clock) with the note that "the
+///   polarities are set for communication between LTDC and DSIHOST and are not
+///   the values specific to the panel" — the same design, different link
+///   values: this BSP's are board-proven (the audit of 2026-12-22 verified
+///   them against ST's board file). Whether upstream's work on this board too
+///   is an A/B for a board run, not a guess.
 pub trait DsiPanel {
     /// Active panel width in pixels.
     const ACTIVE_WIDTH: u16;
@@ -88,8 +95,9 @@ pub trait DsiPanel {
         orientation: DisplayOrientation,
     ) -> Result<(), DisplayInitError>;
 
-    /// Return an [`LtdcConfiguration`] for this panel. See the trait's doc for
-    /// how this differs from upstream's default.
+    /// Return an [`LtdcConfiguration`] for this panel: its timing from the
+    /// constants, and the LTDC-to-DSI link's polarities — this board's, which
+    /// are not the trait's (those are the DSI's). See the trait's doc.
     fn ltdc_config() -> LtdcConfiguration {
         LtdcConfiguration {
             active_width: Self::ACTIVE_WIDTH,
@@ -100,10 +108,38 @@ pub trait DsiPanel {
             v_front_porch: Self::VFP,
             h_sync: Self::HSYNC,
             v_sync: Self::VSYNC,
-            h_sync_polarity: Self::HSYNC_POLARITY,
-            v_sync_polarity: Self::VSYNC_POLARITY,
-            data_enable_polarity: Self::DATA_ENABLE_POLARITY,
-            pixel_clock_polarity: Self::PIXEL_CLOCK_POLARITY,
+            // The GCR this BSP has always written (board-proven; the audit of
+            // 2026-12-22 verified it against ST's board file): HSYNC and VSYNC
+            // active high, data enable active low, pixel clock on the rising edge.
+            h_sync_polarity: PolarityActive::ActiveHigh,
+            v_sync_polarity: PolarityActive::ActiveHigh,
+            data_enable_polarity: PolarityActive::ActiveLow,
+            pixel_clock_polarity: PolarityEdge::RisingEdge,
+        }
+    }
+}
+
+/// The DSI host's `LPCR` bits for a panel, from its polarity constants with
+/// upstream's mapping (`DsiHost::set_mode`: `ActiveHigh => false`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct DsiPolarities {
+    /// `LPCR.DEP`: the data enable polarity bit.
+    pub dep: bool,
+    /// `LPCR.VSP`: the vertical sync polarity bit.
+    pub vsp: bool,
+    /// `LPCR.HSP`: the horizontal sync polarity bit.
+    pub hsp: bool,
+}
+
+impl DsiPolarities {
+    pub(crate) fn of<P: DsiPanel>() -> Self {
+        fn bit(p: PolarityActive) -> bool {
+            matches!(p, PolarityActive::ActiveLow)
+        }
+        Self {
+            dep: bit(P::DATA_ENABLE_POLARITY),
+            vsp: bit(P::VSYNC_POLARITY),
+            hsp: bit(P::HSYNC_POLARITY),
         }
     }
 }
@@ -116,6 +152,8 @@ pub(crate) struct PanelTiming {
     pub ltdc: LtdcConfiguration,
     /// The null packet size the panel's video mode uses.
     pub null_packet_size: u16,
+    /// The DSI host's sync and data-enable polarities for the panel.
+    pub dsi_polarities: DsiPolarities,
 }
 
 /// The panel's timing in the orientation asked for.
@@ -137,6 +175,10 @@ pub(crate) fn panel_timing(
     let null_packet_size = match controller {
         LcdController::Nt35510 => Nt35510Panel::NULL_PACKET_SIZE,
         LcdController::Otm8009a => Otm8009aPanel::NULL_PACKET_SIZE,
+    };
+    let dsi_polarities = match controller {
+        LcdController::Nt35510 => DsiPolarities::of::<Nt35510Panel>(),
+        LcdController::Otm8009a => DsiPolarities::of::<Otm8009aPanel>(),
     };
     if orientation == DisplayOrientation::Landscape {
         let portrait = ltdc;
@@ -176,6 +218,7 @@ pub(crate) fn panel_timing(
     PanelTiming {
         ltdc,
         null_packet_size,
+        dsi_polarities,
     }
 }
 

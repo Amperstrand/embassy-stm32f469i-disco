@@ -43,9 +43,7 @@ pub struct Otm8009aPanel;
 
 impl DsiPanel for Otm8009aPanel {
     // The whole block is ST's, for this panel: stm32-otm8009a/otm8009a.h,
-    // "Timing parameters for OTM8009A 480X800 width LCD". The LTDC-to-DSI
-    // polarities are the board's (see the NT35510's impl), which ST's board
-    // file sets the same for both panels it carries.
+    // "Timing parameters for OTM8009A 480X800 width LCD".
     const ACTIVE_WIDTH: u16 = 480;
     const ACTIVE_HEIGHT: u16 = 800;
     const HBP: u16 = 34;
@@ -54,9 +52,14 @@ impl DsiPanel for Otm8009aPanel {
     const VFP: u16 = 16;
     const HSYNC: u16 = 2;
     const VSYNC: u16 = 1;
+    // The DSI's sync and data-enable polarities, which the host's LPCR takes
+    // (upstream's `set_mode` reads exactly these): "DSI_VSYNC_ACTIVE_HIGH",
+    // "DSI_HSYNC_ACTIVE_HIGH", "DSI_DATA_ENABLE_ACTIVE_HIGH" (lcd.c:L272-L274) —
+    // ST's one handle config for both panels the board file carries.
     const HSYNC_POLARITY: PolarityActive = PolarityActive::ActiveHigh;
     const VSYNC_POLARITY: PolarityActive = PolarityActive::ActiveHigh;
-    const DATA_ENABLE_POLARITY: PolarityActive = PolarityActive::ActiveLow;
+    const DATA_ENABLE_POLARITY: PolarityActive = PolarityActive::ActiveHigh;
+    // The pixel clock is the LTDC's; this is what its GCR has always carried.
     const PIXEL_CLOCK_POLARITY: PolarityEdge = PolarityEdge::RisingEdge;
     // "hdsivideo_handle.NullPacketSize = 0xFFF" (lcd.c:L276): one value for
     // both panels the board file carries.
