@@ -68,7 +68,7 @@ pub use display::{
 };
 
 #[cfg(feature = "display")]
-pub use panel::{BoardHint, DsiPanel, LcdController, Nt35510Panel, Otm8009aPanel};
+pub use panel::{BoardHint, DsiPanel, LcdController, Nt35510Panel, Otm8009aPanel, PanelDetection};
 
 #[cfg(feature = "display")]
 pub use dsi::{DsiColor, DsiHostAdapter};

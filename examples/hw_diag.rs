@@ -12,7 +12,8 @@ extern crate panic_probe;
 use embassy_stm32::gpio::{Level, Output, Pull, Speed};
 use embassy_stm32::i2c;
 use embassy_stm32f469i_disco::{
-    config_180, BoardHint, DisplayCtrl, TouchCtrl, FB_HEIGHT, FB_WIDTH,
+    config_180, BoardHint, DisplayCtrl, LcdController, PanelDetection, TouchCtrl, FB_HEIGHT,
+    FB_WIDTH,
 };
 use embassy_time::{Duration, Timer};
 use embedded_graphics::{
@@ -602,6 +603,37 @@ async fn main(_spawner: embassy_executor::Spawner) {
     .expect("display init");
     defmt::info!("Display init done");
     unsafe { tpass("Display Init") };
+
+    // The panel was just asked which controller it is — this example builds
+    // with `BoardHint::Auto` — so the battery asserts that the board
+    // *answered*, not that the default was assumed in silence (#69).
+    // Printed in primitives: the battery builds the library without its
+    // `defmt` feature, so the type's `defmt::Format` is not there to print.
+    let detection = display.panel_detection();
+    match detection {
+        PanelDetection::Probed(LcdController::Nt35510) => {
+            defmt::info!("PANELDET probed=true controller=NT35510");
+        }
+        PanelDetection::Probed(LcdController::Otm8009a) => {
+            defmt::info!("PANELDET probed=true controller=OTM8009A");
+        }
+        PanelDetection::FellBack {
+            attempts,
+            first_mismatch,
+        } => defmt::info!(
+            "PANELDET probed=false fell back after {=u8} attempts, first other id {=?}",
+            attempts,
+            first_mismatch
+        ),
+        PanelDetection::Forced(_) => {
+            defmt::info!("PANELDET probed=false forced");
+        }
+    }
+    unsafe {
+        tpass_fn("Panel Detected By Read", || {
+            detection == PanelDetection::Probed(LcdController::Nt35510)
+        })
+    };
 
     let mut fb = display.fb();
     fb.clear(BG);

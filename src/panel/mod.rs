@@ -19,7 +19,7 @@ use embassy_stm32::peripherals;
 use crate::display::{DisplayInitError, DisplayOrientation};
 use crate::dsi::DsiColor;
 
-pub use nt35510::{detect_panel, BoardHint, LcdController, Nt35510Panel};
+pub use nt35510::{detect_panel, BoardHint, LcdController, Nt35510Panel, PanelDetection};
 pub use otm8009a::Otm8009aPanel;
 
 /// DSI Panel trait.

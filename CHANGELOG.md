@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`PanelDetection`: what the board said when it was asked which panel it
+  carries.** `DisplayCtrl::panel_detection()` and `Board::panel_detection()`
+  answer `Probed(controller)`, `FellBack { attempts, first_mismatch }` or
+  `Forced(controller)`. Until now a detection and a fallback both came back as
+  `LcdController::Nt35510` — to the caller and to the battery alike — so the
+  battery's suites built with `BoardHint::Auto` passed either way: the silence
+  that let a day of unreadable reads go unseen (#67, #69). `detect_panel`
+  returns it (it is not re-exported at the crate root; nothing outside the
+  crate called it). `hw_diag`, which builds with `Auto`, now asserts a
+  read-detected panel and prints how the probe went (`PANELDET …`), so the
+  battery goes red on that path too.
+>>>>>>> fae7c5d (feat(board): PanelDetection — a detection told from the fallback that looked like it (#69))
+
 ### Fixed
 
 - `mics::SAMPLE_HZ` was twice the rate the board reads: 39,062 for 19,531. The
@@ -34,7 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   159 as embassy-stm32's chip definition lists them, `sdram_init!` names 56,
   27 more carry what the board routes (the microphone pins and PJ2 among them),
   and 76 are free. The document's own rows already summed to 56.
-
 - **The record of DSI reads says what runs have shown, and what they have not.**
   Three places in `AGENTS.md`, the README's known issue and two doc comments
   still read "FAIL — BTA/PHY timing" beside the ledger that says the panel

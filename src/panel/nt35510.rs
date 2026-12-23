@@ -43,6 +43,7 @@ impl DelayNs for BusyDelay {
 
 /// Supported LCD panel controllers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum LcdController {
     /// NT35510 panel (default on STM32F469I-Discovery).
     Nt35510,
@@ -50,10 +51,11 @@ pub enum LcdController {
     Otm8009a,
 }
 
-/// Hint for panel auto-detection during [`DisplayCtrl::new()`](crate::DisplayCtrl::new).
+/// Hint for panel auto-detection during [`DisplayCtrl::try_new`](crate::DisplayCtrl::try_new).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BoardHint {
     /// Probe the panel via DSI reads and fall back to NT35510 on failure.
+    /// How it went is [`panel_detection`](crate::DisplayCtrl::panel_detection).
     Auto,
     /// Skip probe, assume NT35510. Recommended while [`BoardHint::Auto`]'s
     /// outcome cannot be seen (#69): a detection and a fallback look alike.
@@ -62,33 +64,98 @@ pub enum BoardHint {
     ForceOtm8009a,
 }
 
-/// Detect the LCD panel controller via DSI command-mode reads.
+/// What the board said when it was asked which panel it carries — and, for a
+/// forced hint, that it was not asked.
 ///
-/// When [`BoardHint::Auto`] is given, attempts up to 3 NT35510 probes via DSI.
-/// Falls back to [`LcdController::Nt35510`] if all probes fail — silently, to
-/// the caller: the outcome is logged only under the `defmt` feature, and is the
-/// same `Nt35510` either way (#69). On the board the register reads answer
-/// since `v0.3.1` (#67); whether a probe under `Auto` does is not yet shown.
-/// Forced hints ([`BoardHint::ForceNt35510`], [`BoardHint::ForceOtm8009a`])
-/// skip the probe entirely.
-pub fn detect_panel(dsi: &mut impl DsiHostCtrlIo, hint: BoardHint) -> LcdController {
+/// Before this, a detection and a fallback both came back as
+/// [`LcdController::Nt35510`], to the caller and to the battery alike: the
+/// battery's `Auto` suites passed either way, and that silence let a day of
+/// unreadable reads go unseen (#67, #69). Read it from
+/// [`DisplayCtrl::panel_detection`](crate::DisplayCtrl::panel_detection).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum PanelDetection {
+    /// The panel answered the probe: this controller was read off the board.
+    Probed(LcdController),
+    /// Nothing answered as this package's panels do in `attempts` attempts,
+    /// so the board's default is assumed. `first_mismatch` is the ID the
+    /// panel gave when it answered with another, if it ever did.
+    FellBack {
+        /// How many probes were made before the default was assumed.
+        attempts: u8,
+        /// The ID the panel gave when it answered with another, if it ever did.
+        first_mismatch: Option<u8>,
+    },
+    /// A forced hint: nothing was asked of the panel.
+    Forced(LcdController),
+}
+
+impl PanelDetection {
+    /// The controller in use, however it was arrived at.
+    pub const fn controller(self) -> LcdController {
+        match self {
+            Self::Probed(controller) | Self::Forced(controller) => controller,
+            Self::FellBack { .. } => LcdController::Nt35510,
+        }
+    }
+
+    /// Whether the panel itself said which controller it is.
+    pub const fn was_probed(self) -> bool {
+        matches!(self, Self::Probed(_))
+    }
+}
+
+impl core::fmt::Display for PanelDetection {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Probed(controller) => write!(f, "probed: {controller:?}"),
+            Self::FellBack {
+                attempts,
+                first_mismatch: Some(id),
+            } => write!(
+                f,
+                "fell back to Nt35510 after {attempts} attempts (the panel answered {id:#04x})"
+            ),
+            Self::FellBack {
+                attempts,
+                first_mismatch: None,
+            } => write!(
+                f,
+                "fell back to Nt35510 after {attempts} attempts (no answer)"
+            ),
+            Self::Forced(controller) => write!(f, "forced: {controller:?}"),
+        }
+    }
+}
+
+/// Detect the LCD panel controller via DSI command-mode reads, and say how it
+/// went.
+///
+/// When [`BoardHint::Auto`] is given, attempts up to three NT35510 probes via
+/// DSI; a panel that answers with the NT35510's ID is [`PanelDetection::Probed`].
+/// When the attempts fail, the board's default is assumed —
+/// [`PanelDetection::FellBack`], which says so — unless the panel answered
+/// twice with another ID and then matches the OTM8009A's, which is a detection
+/// too. Forced hints ([`BoardHint::ForceNt35510`],
+/// [`BoardHint::ForceOtm8009a`]) ask nothing: [`PanelDetection::Forced`].
+pub fn detect_panel(dsi: &mut impl DsiHostCtrlIo, hint: BoardHint) -> PanelDetection {
     if hint == BoardHint::ForceNt35510 {
-        return LcdController::Nt35510;
+        return PanelDetection::Forced(LcdController::Nt35510);
     }
     if hint == BoardHint::ForceOtm8009a {
-        return LcdController::Otm8009a;
+        return PanelDetection::Forced(LcdController::Otm8009a);
     }
 
     let mut panel = Nt35510::new();
     let mut mismatch_count = 0u32;
     let mut first_mismatch_id: u8 = 0;
 
-    for _attempt in 0..3 {
+    for _attempt in 0..3u8 {
         match panel.probe(dsi) {
             Ok(()) => {
                 #[cfg(feature = "defmt")]
                 defmt::info!("detect_panel: NT35510 detected on attempt {}", _attempt + 1);
-                return LcdController::Nt35510;
+                return PanelDetection::Probed(LcdController::Nt35510);
             }
             Err(nt35510::Error::ProbeMismatch(id)) => {
                 #[cfg(feature = "defmt")]
@@ -114,6 +181,11 @@ pub fn detect_panel(dsi: &mut impl DsiHostCtrlIo, hint: BoardHint) -> LcdControl
         BusyDelay.delay_ms(5);
     }
 
+    let fell_back = PanelDetection::FellBack {
+        attempts: 3,
+        first_mismatch: (mismatch_count > 0).then_some(first_mismatch_id),
+    };
+
     #[cfg(feature = "defmt")]
     defmt::info!(
         "detect_panel: {} mismatches, first_id=0x{:02x} — falling back to NT35510",
@@ -125,11 +197,11 @@ pub fn detect_panel(dsi: &mut impl DsiHostCtrlIo, hint: BoardHint) -> LcdControl
     if mismatch_count >= 2 && first_mismatch_id != 0 {
         let mut otm = Otm8009A::new();
         if otm.id_matches(dsi).unwrap_or(false) {
-            return LcdController::Otm8009a;
+            return PanelDetection::Probed(LcdController::Otm8009a);
         }
     }
 
-    LcdController::Nt35510
+    fell_back
 }
 
 impl DsiPanel for Nt35510Panel {

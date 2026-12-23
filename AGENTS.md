@@ -81,7 +81,7 @@ src/
 │                   DisplayCtrl, DisplayCtrlCtor, DisplayFormat, DisplayOrientation,
 │                   Argb8888, Rgb565, FramebufferView, Rgb888View, DsiHostAdapter, DsiColor,
 │                   DsiPanel, Nt35510Panel, Otm8009aPanel, SdramCtrl,
-│                   SDRAM_SIZE_BYTES, BoardHint, LcdController, TouchCtrl, TouchPoint,
+│                   SDRAM_SIZE_BYTES, BoardHint, LcdController, PanelDetection, TouchCtrl, TouchPoint,
 │                   TouchError, EdgeFilter, Board, Leds, UserButton, SdramRemainders,
 │                   BootTestResults, TestResult, mics
 ├── board.rs      — Board::try_new: SDRAM, display, touch, LEDs, button, boot BIST
@@ -92,7 +92,7 @@ src/
 ├── framebuffer.rs — FramebufferView, Rgb888View, framebuffer_from_bytes
 ├── ltdc.rs       — configure_ltdc, configure_ltdc_layer
 ├── panel/        — DsiPanel (upstream's trait, by shape), Nt35510Panel, Otm8009aPanel,
-│                   detect_panel, init_panel, LcdController, BoardHint
+│                   detect_panel, init_panel, LcdController, BoardHint, PanelDetection
 ├── mics.rs       — the IMP34DT05 microphones (SPI3 master receive, TIM4 the clock)
 ├── sdram.rs      — SdramCtrl, sdram_init!
 ├── touch.rs      — TouchCtrl, EdgeFilter
@@ -101,7 +101,7 @@ src/
 examples/         — 23 at the top level, 5 more behind --features bringup
 ├── board_blinky.rs, board_display.rs, board_touch.rs            — the Board API
 ├── display_hybrid.rs, display_touch.rs, display_touch_rgb565.rs — the DisplayCtrl API
-├── extensive_hw_test.rs (~39 tests, two-phase), hw_diag.rs (~38 tests) — the HIL suites
+├── extensive_hw_test.rs (~39 tests, two-phase), hw_diag.rs (~39 tests) — the HIL suites
 ├── test_display_interactive.rs, test_visual_interactive.rs      — interactive diagnostics
 ├── async_cdc_minimal.rs, test_usb_cdc_stress.rs                 — USB CDC
 ├── white_card.rs, panel_bench.rs, panel_bench_565.rs, dsi_pattern.rs,
