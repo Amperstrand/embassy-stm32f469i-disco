@@ -81,6 +81,13 @@ structure and no sound — which is what the first hour of 2026-12-21 saw.
 | every second output kept | 19,531.25 Hz | |
 | an 18-Hz high-pass | first-order, its state in 256ths of an LSB | the microphone's offset, which differs between boots, taken out |
 
+The first 60 ms after the clock starts are made and not given out: ten are the microphone's
+start-up (its datasheet), fifty the high-pass's settling. The high-pass is fed from its first
+sample, so it settles while the start-up is kept back; it began from rest at the first sample
+given out until 2026-12-24, and a tone switched on at the first bit came out with a step as
+large as itself, fading over fifty milliseconds — on the board, the boot check read a tone at
+nine tenths of full scale as the rail.
+
 What that gives, measured through the code on the host (`cargo test -p pdm-cic`: a
 first-order sigma-delta stands in for the microphone, and the bare CIC, [`Cic`], is measured
 the same way beside it):
@@ -102,6 +109,29 @@ then quantised with the residue on the centre tap — and CI runs that script's 
 against the constant in the Rust: the two cannot drift apart unseen. The high-pass's state
 is kept in 256ths of an LSB because in whole LSBs the rounding leaves a dead band 86 LSB
 wide, in which an offset stays.
+
+**What it costs.** On the board (2026-12-24, a 180-MHz core by its own cycle counter), the
+whole reader — the decimator and the loop that feeds it from the link — is busy a sixth of
+the time: 22 ms of 131, over 73 reports of a twenty-second run. About a hundred cycles a halfword go to the CIC, and about six hundred
+to each FIR output; the rest is the loop's own bookkeeping. Three things got it there, none of
+them moving a sample:
+
+- The eight rounds of the CIC are made in one function with the integrators in registers from
+  their load to their store. They were eight calls a halfword, each reloading the chain's
+  state: 1,193 cycles where the arithmetic is a few dozen, and the reader fell a fifth behind
+  the wire — the first image of the chain read 15,353 samples a second where 19,531 were
+  expected.
+- The FIR's history is a line of 82 words in which each input stands twice, so that nothing is
+  slid; it was a `memmove` of 80 bytes for every output.
+- The FIR is evaluated only on the outputs that are kept, every second one.
+
+**The flash accelerator.** The sixth above is *with* the chip's flash accelerator on — the
+prefetch, the instruction cache and the data cache — which `embassy_stm32::init` leaves off
+on every F4 and F7: it writes the whole of `FLASH_ACR` to set the latency, and zeroes the
+rest. `FLASH_ACR` read `0x00000005` after `init` on this board. With it off — as every
+program on this package has run until now — the same reader is busy a quarter of the time,
+and each FIR output takes about 950 cycles. [`flash_accelerator_on`](crate::flash::flash_accelerator_on)
+turns it on; `examples/mics` does, and says what the register read before and after.
 
 **ST's own filter may not be lent.** ST's board file decimates with `PDM2PCM`, delivered as
 a binary under SLA0044 ("Ultimate Liberty"), whose clause 5 forbids its use "in any manner

@@ -17,8 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   folds in (11.5–27.5 kHz) −50.7 dB down at the worst, where the CIC gives −11.4 dB; an
   offset of 2500 LSB leaves under 1 LSB, where the CIC passes it. The second band that
   folds in (31–47 kHz) is the chain's one soft spot: −23.5 dB, against the CIC's −28.6.
-  `mics::Microphones` reads through it; its first 10 ms are the microphone's start-up and
-  are not given out.
+  `mics::Microphones` reads through it.
+- `flash::flash_accelerator_on`: the chip's flash accelerator — prefetch, instruction
+  cache, data cache — which `embassy_stm32::init` leaves off on every F4 and F7 by writing
+  the whole of `FLASH_ACR`. On the board the register read `0x00000005` after `init`.
+  Measured on one and the same code (the microphone decimator and its reader): a quarter
+  of the core with it off, a sixth with it on. `examples/mics` turns it on and says what
+  the register read. The other examples do not yet: a run of the battery with it on comes
+  first.
 - `pdm-cic/design/fir.py`: the FIR's design, weighted least squares then Q1.15, and its
   `--check`, which CI runs against the constant in the Rust. The designed taps come no
   closer than 0.009 of a tap to a rounding's edge.
