@@ -15,12 +15,13 @@
 //! of its clock period: an IMP34DT05 drives its data on one clock half and goes
 //! high-impedance on the other, so that two can share a wire (its datasheet, Table 6; AN5027).
 //! The link samples at twice the clock, so of every two samples one is data and the other
-//! is a floating line. [`Cic`] keeps one of each pair — the half the board's L/R strap makes
-//! valid, [`SELECT`] says which — and decimates 64 of those into one sample (19,531
-//! a second): a cascade of integrators at the bit rate and combs at the sample rate,
-//! second order, in wrapping arithmetic (Hogenauer). Its rejection of the bands that fold
-//! in at multiples of the sample rate is that of a second-order filter, not ST's 64-tap
-//! FIR: enough for tones in the first kilohertz or two, which is what an acoustic modem sends.
+//! is a floating line. [`Decimator`] keeps one of each pair — the half the board's L/R strap
+//! makes valid, [`SELECT`] says which — and makes 64 of them into one sample (19,531 a
+//! second): a second-order CIC by 32, a 41-tap FIR at 39 kHz that lifts the CIC's droop and
+//! stops the band that would fold in, every second output kept, and an 18-Hz high-pass that
+//! takes the microphone's offset with it. Flat to a tenth of a decibel to 8 kHz, and the
+//! first band that folds in more than 50 dB down, where the CIC alone ([`Cic`]) gives 11.
+//! Why each stage, and what ST's own filter may and may not lend: `docs/microphones.md`.
 //!
 //! The I2S clock is PLLI2S_R, and [`config_180_i2s`](crate::config_180_i2s) sets it to
 //! 45 MHz, which the link divides by 18 to the 2.5 MHz bit clock — 78,125 32-bit
@@ -32,7 +33,8 @@ use embassy_stm32::i2s::{self, Format, Mode, Standard};
 use embassy_stm32::peripherals::{DMA1_CH2, PA4, PB3, PD12, PD13, PD6, SPI3};
 use embassy_stm32::time::Hertz;
 use embassy_stm32::{interrupt, Peri};
-pub use pdm_cic::Cic;
+use embassy_time::{Duration, Instant};
+pub use pdm_cic::{Cic, Decimator};
 use stm32_metapac::{RCC, TIM4};
 
 /// The I2S clock, PLLI2S_R as [`config_180_i2s`](crate::config_180_i2s) sets it.
@@ -103,7 +105,7 @@ pub struct MicPins<'d> {
 /// Created with [`Microphones::new`]; read with [`Microphones::read`].
 pub struct Microphones<'d> {
     i2s: i2s::I2S<'d, u16>,
-    cic: Cic,
+    decimator: Decimator,
     /// Held, not read: a `Flex` disconnects its pin when it drops, so these live as long as the receiver.
     _clock_in: embassy_stm32::gpio::Flex<'d>,
     _clock_out: embassy_stm32::gpio::Flex<'d>,
@@ -114,6 +116,10 @@ impl<'d> Microphones<'d> {
     /// the longer a read may take before data is lost; thirty-two frames is plenty for a
     /// sample at a time. `irq` is a [`bind_interrupts`](embassy_stm32::bind_interrupts)
     /// struct binding `DMA1_CH2` to `dma::InterruptHandler<DMA1_CH2>`.
+    ///
+    /// The first 60 ms are not given out: the microphone's start-up, 10 ms by its
+    /// datasheet, and the high-pass's settling after it. [`Decimator`] drops them from the
+    /// moment this starts the clock.
     pub fn new(
         spi: Peri<'d, SPI3>,
         rxdma: Peri<'d, DMA1_CH2>,
@@ -149,37 +155,47 @@ impl<'d> Microphones<'d> {
         i2s.start();
         Self {
             i2s,
-            cic: Cic::new(DECIMATION, SELECT),
+            decimator: Decimator::new(SELECT),
             _clock_in: clock_in,
             _clock_out: clock_out,
         }
     }
 
     /// Keeps the other half of every pair of samples from now on: for the bench, to find
-    /// [`SELECT`] on a board (a tone is a peak on one half and noise on the other).
+    /// [`SELECT`] on a board (a tone is a peak on one half and noise on the other). The
+    /// decimator starts again, and its next 60 ms are not given out.
     pub fn set_select(&mut self, select: u8) {
-        self.cic = Cic::new(DECIMATION, select);
+        self.decimator = Decimator::new(select);
     }
 
-    /// Reads samples into `out`, waiting for the link, and says what it read.
+    /// Reads samples into `out`, waiting for the link, and says what it read: among it, the
+    /// reads that found the receive ring overrun (the reader was too slow, and what the ring
+    /// held is gone) and the time spent in the decimator rather than waiting.
     pub async fn read(&mut self, out: &mut [i16]) -> Read {
         let mut buf = [0u16; 16];
         let mut read = Read::default();
         while read.samples < out.len() {
-            self.i2s.read(&mut buf).await.ok();
+            if self.i2s.read(&mut buf).await.is_err() {
+                // The ring reset itself and filled nothing: `buf` is the last read's, and
+                // pushing it again would make its samples twice.
+                read.overruns += 1;
+                continue;
+            }
+            let started = Instant::now();
             if read.bits == 0 {
                 read.first = buf;
             }
             for half in buf {
                 read.bits += 16;
                 read.one_bits += half.count_ones() as usize;
-                if let Some(s) = self.cic.push(half) {
+                if let Some(s) = self.decimator.push(half) {
                     if read.samples < out.len() {
                         out[read.samples] = s;
                         read.samples += 1;
                     }
                 }
             }
+            read.busy += started.elapsed();
         }
         read
     }
@@ -198,6 +214,11 @@ pub struct Read {
     pub one_bits: usize,
     /// The first sixteen halfwords as they came, for a look at the wire.
     pub first: [u16; 16],
+    /// Reads that found the ring overrun: what it held was lost. None, while the reader
+    /// keeps up.
+    pub overruns: usize,
+    /// The time spent pushing the wire through the decimator: the reader's load.
+    pub busy: Duration,
 }
 
 /// TIM4: channel 2 gives half of what it counts on PD13, and what it counts is the

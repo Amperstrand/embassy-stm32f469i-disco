@@ -113,6 +113,26 @@ flag. Not done, not run. (ES0321 Rev 14, §2.8.1, asks for the pin and not the
 link; its failure needs the Adapted Command mode and the tearing-effect
 interrupt, neither of which this package uses.)
 
+## The Flash Accelerator Is Off After `init`
+
+**State:** `embassy_stm32::init` sets the flash latency for its clock with a write of the
+whole of `FLASH_ACR`, which zeroes the rest of the register: the prefetch, the instruction
+cache and the data cache (embassy-stm32 0.6.0, `src/rcc/f247.rs`, every F2, F4 and F7). On
+the board (2026-12-24) the register read `0x00000005` after `init`: five wait states at
+180 MHz, and nothing else.
+
+**What it means:** every fetch from flash waits the full latency. Measured on the same
+code, the microphone decimator of `pdm-cic` with its reader: busy a quarter of the core with
+the accelerator off, a sixth with it on; each FIR output 950 cycles, then 630. The core's
+cycle counter read 180 MHz either way.
+
+**Workaround:** [`flash_accelerator_on`](../src/flash.rs) after `init`. `examples/mics` does.
+Not yet: the other examples, the HIL suites, anything with the display or USB up — those
+want a run of the battery with it on first ([docs/microphones.md](microphones.md), "What it
+costs").
+
+**Not reported upstream.** By this package's rule, that waits for the owner.
+
 ## One Board's Microphone Clock Path Is Open
 
 **State:** on the board at the `f469-specter-film` seat, SB6 is open: the I2S bit

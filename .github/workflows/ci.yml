@@ -118,6 +118,11 @@ jobs:
           cargo run -q -p hil-screens --features std --example render
           python -m unittest discover -s tools/panel-cam/tests
 
+      # The FIR in pdm-cic's decimator was designed by a script; the script, run again,
+      # must give the taps the Rust holds. docs/microphones.md, "The decimator".
+      - name: The decimator's FIR is its design's
+        run: python pdm-cic/design/fir.py --check
+
   fmt:
     runs-on: ubuntu-latest
     steps:

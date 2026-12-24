@@ -23,6 +23,7 @@
 #![no_std]
 
 pub mod clock;
+pub mod flash;
 pub mod usb;
 
 pub use clock::{
