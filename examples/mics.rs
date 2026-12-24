@@ -15,6 +15,7 @@
 
 use core::fmt::Write as _;
 
+use cortex_m::peripheral::DWT;
 use defmt::{info, warn};
 use embassy_executor::Spawner;
 use embassy_stm32::bind_interrupts;
@@ -40,6 +41,18 @@ const BINS: usize = 16;
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
     let p = embassy_stm32::init(embassy_stm32f469i_disco::config_180_i2s());
+    let acr_as_init_left_it = stm32_metapac::FLASH.acr().read().0;
+    let acr_with_the_accelerator = embassy_stm32f469i_disco::flash::flash_accelerator_on();
+    info!(
+        "FLASH_ACR {:08x} as init left it, {:08x} with the accelerator on (bit 8 prefetch, 9 instruction cache, 10 data cache, 3:0 latency)",
+        acr_as_init_left_it,
+        acr_with_the_accelerator
+    );
+    // SAFETY: the core's own registers, for the cycle counter only; nothing else takes them.
+    let mut core = unsafe { cortex_m::Peripherals::steal() };
+    core.DCB.enable_trace(); // TRCENA: the cycle counter is counted only with it
+    core.DWT.enable_cycle_counter();
+    let dwt = core.DWT;
     info!("mics: {} samples a second expected", SAMPLE_HZ);
     self_check();
     let buf = DMA_BUF.init([0; 64]);
@@ -57,14 +70,26 @@ async fn main(_spawner: Spawner) {
         buf,
         Irqs,
     );
-    clock_report().await;
+    clock_report(&dwt).await;
     let mut block = [0i16; BLOCK];
     let mut seen = Read::default();
+    let (mut cycles, mut cycles_per_sample) = (0u64, 0u64); // the core's around each block: waiting included
     let mut t0 = embassy_time::Instant::now();
     let mut blocks = 0usize;
     loop {
+        let c0 = dwt.cyccnt.read();
         let r = mics.read(&mut block).await;
+        cycles += dwt.cyccnt.read().wrapping_sub(c0) as u64;
         seen.samples += r.samples;
+        if blocks == 1 {
+            // The first block took the decimator's start-up as well as its own time: the
+            // clock of the rates runs from here, with the first sample in.
+            t0 = embassy_time::Instant::now();
+            seen = Read::default();
+            cycles = 0;
+            blocks += 1;
+            continue;
+        }
         seen.bits += r.bits;
         seen.one_bits += r.one_bits;
         seen.overruns += r.overruns;
@@ -77,7 +102,7 @@ async fn main(_spawner: Spawner) {
                 .fold((i16::MAX, i16::MIN), |(a, b), &s| (a.min(s), b.max(s)));
             let mean = block.iter().map(|s| s.unsigned_abs() as u32).sum::<u32>() / BLOCK as u32;
             info!(
-                "{} samples/s; raw PDM bits one: {}/{} = {}‰; level min {} max {} mean-abs {}; overruns {}; busy {}/{} ms",
+                "{} samples/s; raw PDM bits one: {}/{} = {}‰; level min {} max {} mean-abs {}; overruns {}; busy {}/{} ms; core cycles a sample {}",
                 seen.samples as u64 * 1_000_000 / micros,
                 seen.one_bits,
                 seen.bits,
@@ -87,9 +112,11 @@ async fn main(_spawner: Spawner) {
                 mean,
                 seen.overruns,
                 seen.busy.as_millis(),
-                micros / 1000
+                micros / 1000,
+                cycles_per_sample
             );
             let rate = seen.samples as u64 * 1_000_000 / micros;
+            cycles_per_sample = cycles / seen.samples.max(1) as u64;
             if rate.abs_diff(SAMPLE_HZ as u64) * 20 > SAMPLE_HZ as u64 {
                 warn!(
                     "{} samples/s read where {} were expected: the bins are not at their frequencies",
@@ -118,6 +145,7 @@ async fn main(_spawner: Spawner) {
                 info!("  wire: {} ones of 256; first six: {}", ones, hex.as_str());
             }
             seen = Read::default();
+            cycles = 0;
             t0 = embassy_time::Instant::now();
         }
     }
@@ -144,8 +172,8 @@ fn spectrum(block: &[i16; BLOCK], first: usize) -> heapless::String<96> {
     out
 }
 
-/// What the clock tree and the link say of themselves: read back, over RTT.
-async fn clock_report() {
+/// What the clock tree, the core and the link say of themselves: read back, over RTT.
+async fn clock_report(dwt: &DWT) {
     info!(
         "RCC PLLI2SCFGR {:08x} (N bits 14:6, P 17:16, Q 27:24, R 30:28); DCKCFGR {:08x}; RCC_CR {:08x}",
         RCC.plli2scfgr().read().0,
@@ -216,6 +244,17 @@ async fn clock_report() {
         "PD6",
         (GPIOD.moder().read().0 >> 12) & 3
     );
+    // the core's clock, by its own counter over a delay the timer keeps
+    let c0 = dwt.cyccnt.read();
+    embassy_time::Timer::after_millis(20).await;
+    let c1 = dwt.cyccnt.read();
+    let hz = c1.wrapping_sub(c0) as u64 * 50;
+    info!(
+        "the core counted {} cycles in 20 ms: {} Hz by its cycle counter — a sample of the microphones has {} of them",
+        c1.wrapping_sub(c0),
+        hz,
+        hz / SAMPLE_HZ as u64
+    );
 }
 
 /// The decimator on a known stream, as the crate's host tests do, so that the board says of
@@ -226,8 +265,8 @@ fn self_check() {
     /// The microphone as the decimator's host tests make one — a first-order sigma-delta, its
     /// bit on the wire beside a pattern with no relation to it — pushed as it is made.
     fn hear(signal: impl Fn(usize) -> i32, samples: usize, mut each: impl FnMut(i16)) {
-        // the decimator's start-up first: 195 samples it does not give out
-        const START_UP: usize = 195;
+        // the decimator's start-up first: the 1,172 samples it does not give out
+        const START_UP: usize = 1172;
         let mut d = Decimator::new(SELECT);
         let mut err = 0i32;
         let mut half = 0u16;
