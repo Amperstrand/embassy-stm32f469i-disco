@@ -65,6 +65,31 @@ structure and no sound — which is what the first hour of 2026-12-21 saw.
   the bench, the volume set with `cmd media_session volume --stream 3 --set N` and read
   back with `--get`. Fixed 2026-12-22: `SAMPLE_HZ` is the kept bits a second over the
   decimation (19,531), from a function of the decimator's that a host test counts out.
+### Through the chain, in silence (2026-12-24, sixty seconds, `mics`)
+
+The decimator above, on the same seat, with the flash accelerator on, nothing near the
+microphone: 437 reports over sixty seconds, no warning, one overrun (the first). From five
+seconds in — the microphone's own start-up is the first two and a half, during which the
+wire's density climbs from 465‰ to 498‰ — 399 reports, the two halves of the wire within a
+decibel:
+
+| | half 0 | half 1 |
+|---|---|---|
+| the noise floor, median of all 32 bins | **−93 dBFS a bin** | −93 |
+| at 250 Hz | −92 | −91 |
+| the quietest bins, 1–2 kHz | **−104 to −105** | −103 to −105 |
+| at 8 kHz | **−80** | −80 |
+| the samples' excursions, min / max | −110 to −59 / 58 to 112 | the same |
+| their mean absolute value | 20 | 20 |
+| the reader, busy, of 131 ms | 22 | 22 |
+
+Against the bare CIC's "about −80 dBFS a bin" (above, 2026-12-21), the floor is 12–24 dB lower
+from 250 Hz to 2 kHz — where the first band that folds in used to land. It rises from there
+to −80 at 8 kHz: the chain's soft spot (the table under "The decimator") with the
+microphone's own noise in it. A third CIC order is the fix if that band is ever wanted.
+
+The wire: 499–500‰ after the start-up; 19,508–19,531 samples a second throughout.
+
 - [`mics_line`]: with the clock running, PD6 reads 48 % high with no pull, a pull-up or a
   pull-down alike — a driving output; with the clock stopped it follows the pull — the
   output is high-impedance, so "all zeros without a clock" was a floating line, not a

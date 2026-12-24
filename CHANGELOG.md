@@ -69,6 +69,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- `docs/microphones.md`: the microphone's noise floor through the chain, in silence,
+  over fifty-five seconds after its start-up — −93 dBFS a bin, −104 at the quietest, rising
+  to −80 at 8 kHz where the second band folds in; 12–24 dB under the bare CIC's from 250 Hz
+  to 2 kHz.
 - `docs/known-issues.md`: the flash accelerator's entry points at #78, the write-up for
   the upstream report.
 - `docs/known-issues.md`: the DSI-reads account stood twice, the second copy
