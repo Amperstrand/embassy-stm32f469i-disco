@@ -131,7 +131,8 @@ Not yet: the other examples, the HIL suites, anything with the display or USB up
 want a run of the battery with it on first ([docs/microphones.md](microphones.md), "What it
 costs").
 
-**Not reported upstream.** By this package's rule, that waits for the owner.
+**Not reported upstream.** By this package's rule, that waits for the owner; the write-up
+for that decision, with the evidence, is [#78](https://github.com/Amperstrand/embassy-stm32f469i-disco/issues/78).
 
 ## One Board's Microphone Clock Path Is Open
 
