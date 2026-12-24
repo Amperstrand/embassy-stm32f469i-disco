@@ -1048,7 +1048,7 @@ async fn phase6_summary(board: &mut Board) {
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
-    let p = embassy_stm32::init(config_180());
+    let p = embassy_stm32f469i_disco::init(config_180());
     let peri = unsafe { Peripherals::steal() };
 
     defmt::info!("=== Extensive Hardware Test v0.1.0 ===");

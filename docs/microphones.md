@@ -181,7 +181,7 @@ microphones keeps [`config_180`]; with the display, the microphones take nothing
 display uses (the LTDC clock is PLLSAI).
 
 ```rust,ignore
-let p = embassy_stm32::init(embassy_stm32f469i_disco::config_180_i2s());
+let p = embassy_stm32f469i_disco::init(embassy_stm32f469i_disco::config_180_i2s());
 static DMA_BUF: StaticCell<[u16; 64]> = StaticCell::new();
 bind_interrupts!(struct Irqs {
     DMA1_STREAM2 => embassy_stm32::dma::InterruptHandler<embassy_stm32::peripherals::DMA1_CH2>;

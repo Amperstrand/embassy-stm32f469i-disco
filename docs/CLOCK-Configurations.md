@@ -67,7 +67,7 @@ config.rcc.apb1_pre = APBPrescaler::DIV4;
 config.rcc.apb2_pre = APBPrescaler::DIV2;
 config.rcc.mux.clk48sel = mux::Clk48sel::PLLSAI1_Q;
 
-let p = embassy_stm32::init(config);
+let p = embassy_stm32f469i_disco::init(config);
 ```
 
 ## ~~DCKCFGR2 Workaround~~ (INCORRECT — removed)

@@ -40,11 +40,12 @@ const BINS: usize = 16;
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
+    // embassy's own init, not the BSP's: this example's subject is the register it leaves.
     let p = embassy_stm32::init(embassy_stm32f469i_disco::config_180_i2s());
     let acr_as_init_left_it = stm32_metapac::FLASH.acr().read().0;
     let acr_with_the_accelerator = embassy_stm32f469i_disco::flash::flash_accelerator_on();
     info!(
-        "FLASH_ACR {:08x} as init left it, {:08x} with the accelerator on (bit 8 prefetch, 9 instruction cache, 10 data cache, 3:0 latency)",
+        "FLASH_ACR {:08x} as embassy_stm32::init left it, {:08x} with the accelerator on (bit 8 prefetch, 9 instruction cache, 10 data cache, 3:0 latency)",
         acr_as_init_left_it,
         acr_with_the_accelerator
     );

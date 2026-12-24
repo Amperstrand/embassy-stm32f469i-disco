@@ -16,7 +16,9 @@ use stm32_metapac::FLASH;
 /// the core's cycle counter read 180 MHz either way. `examples/mics` says both readings of
 /// the register over RTT.
 ///
-/// This sets them, and returns what the register then holds.
+/// This sets them, and returns what the register then holds. [`crate::init`] calls it after
+/// [`embassy_stm32::init`], so every example and on-target test in this package has the
+/// accelerator on; a program that calls `embassy_stm32::init` itself calls this after it.
 pub fn flash_accelerator_on() -> u32 {
     FLASH.acr().modify(|w| {
         w.set_prften(true);

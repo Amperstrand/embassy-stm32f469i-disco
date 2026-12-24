@@ -34,7 +34,7 @@ const POLL_MS: u32 = 50;
 async fn main(_spawner: Spawner) {
     info!("display_touch: init...");
 
-    let p = embassy_stm32::init(config_180());
+    let p = embassy_stm32f469i_disco::init(config_180());
 
     info!("display_touch: init SDRAM...");
     let sdram = embassy_stm32f469i_disco::sdram_init!(p);

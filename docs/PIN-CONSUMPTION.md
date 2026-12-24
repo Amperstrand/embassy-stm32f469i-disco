@@ -262,7 +262,7 @@ use embassy_stm32f469i_disco::{Board, BoardHint};
 use embedded_graphics::pixelcolor::Rgb888;
 
 // 180MHz preset: SDRAM, display, USB and touch all at once
-let p = embassy_stm32::init(embassy_stm32f469i_disco::config_180());
+let p = embassy_stm32f469i_disco::init(embassy_stm32f469i_disco::config_180());
 let mut board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
 
 // Access display framebuffer
