@@ -267,9 +267,16 @@ impl HighPass {
     }
 }
 
-/// The IMP34DT05's start-up, 10 ms from its first clock to valid data (its datasheet):
-/// the outputs [`Decimator`] drops when its clock starts.
-const START_UP_SAMPLES: u32 = 195;
+/// What [`Decimator`] keeps back when its clock starts: 60 ms.
+///
+/// Ten milliseconds are the microphone's: from its first clock to valid data, by its
+/// datasheet. The fifty after them are the high-pass's: an 18 Hz corner is a time constant
+/// of 8.8 ms, and five of those leave a thousandth of whatever the microphone's start-up
+/// left in it. (It was ten milliseconds in all, and the high-pass began from rest at the
+/// first sample given out, with the signal already mid-swing: its answer then carried a
+/// step as large as that first sample, fading over the next fifty. On the board the boot
+/// check read a tone at nine tenths of full scale as the rail, 32767.)
+const START_UP_SAMPLES: u32 = 1172;
 
 /// From a microphone's kept bits to samples at 19,531.25 Hz: [`Cic32`], [`Fir41`], every
 /// second output, [`HighPass`]. The first [`START_UP_SAMPLES`] are not given out.
@@ -344,11 +351,14 @@ impl Chain {
         // The FIR is linear phase: keeping every second output is the decimation by 2, so
         // only every second one is evaluated at all.
         let y = self.fir.push(s, self.k % 2 == 1)?;
+        // The high-pass runs from the first sample it is given, start-up or not: it settles
+        // while the start-up is kept back.
+        let y = self.dc.push(y);
         if self.dropped < START_UP_SAMPLES {
             self.dropped += 1;
             return None;
         }
-        Some(self.dc.push(y))
+        Some(y)
     }
 }
 
@@ -365,8 +375,8 @@ impl Chain {
 /// a sixth of the core: a hundred cycles a halfword for the CIC, six hundred for each FIR
 /// output — with the flash accelerator on, which the HAL's `init` leaves off.
 ///
-/// The first 10 ms after [`Decimator::new`] are not given out: the microphone's own
-/// start-up, by its datasheet.
+/// The first 60 ms after [`Decimator::new`] are made and not given out: the microphone's
+/// start-up, ten milliseconds by its datasheet, and the high-pass's settling after it.
 #[derive(Clone, Copy)]
 pub struct Decimator {
     /// Which of every two bits on the wire is the microphone's: 0 or 1.
@@ -609,14 +619,38 @@ mod chain {
     }
 
     #[test]
-    fn a_second_of_bits_is_19531_samples_ten_milliseconds_late() {
-        // One second of bits is 19,531 samples; the chain keeps back the 195 of the
-        // microphone's start-up, 10 ms, and the CIC alone two, its combs filling.
-        assert_eq!(heard(|_| 0.0).len(), (SECS * OUT_HZ) as usize - 195);
+    fn a_second_of_bits_is_19531_samples_sixty_milliseconds_late() {
+        // One second of bits is 19,531 samples; the chain keeps back the 1,172 of the
+        // microphone's start-up and the high-pass's settling, 60 ms, and the CIC alone two,
+        // its combs filling.
+        assert_eq!(heard(|_| 0.0).len(), (SECS * OUT_HZ) as usize - 1172);
         assert_eq!(
             heard_by_the_cic(|_| 0.0).len(),
             (SECS * OUT_HZ) as usize - 2
         );
+    }
+
+    #[test]
+    fn the_first_sample_given_out_carries_no_start_of_the_high_pass() {
+        // A tone switched on at the first bit: by the first sample given out the high-pass
+        // has run for the whole of the start-up, and what it gives is the tone. It used to
+        // begin from rest at that first sample, and its answer carried a step as large as
+        // the signal there, fading over fifty milliseconds — a 0.9 tone read as the rail.
+        for phase in [0.0, 0.7, 1.9, 3.0, 4.4] {
+            let out = heard(move |k| 0.9 * (2.0 * PI * 500.0 * k as f64 / BIT_HZ + phase).sin());
+            let loudest = out[..19_531]
+                .iter()
+                .fold(0i32, |m, &x| m.max(x as i32).max(-(x as i32)));
+            assert!(
+                loudest < 30_000,
+                "phase {phase}: the first second peaks at {loudest}"
+            );
+            let late = amplitude(&out[10_000..], 500.0);
+            assert!(
+                (29_000.0..30_000.0).contains(&late),
+                "phase {phase}: {late}"
+            );
+        }
     }
 
     #[test]
@@ -889,7 +923,7 @@ mod chain {
             "through push: {same:+.3} dB from kept bits fed directly"
         );
         // on the other half there is the pattern, not the signal
-        assert_eq!(halves(&signal, 0).len(), (SECS * OUT_HZ) as usize - 195);
+        assert_eq!(halves(&signal, 0).len(), (SECS * OUT_HZ) as usize - 1172);
         let other = amplitude(&halves(&signal, 1), 2000.0);
         assert!(
             decibels(other, direct) < -30.0,

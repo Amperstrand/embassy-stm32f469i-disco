@@ -117,8 +117,9 @@ impl<'d> Microphones<'d> {
     /// sample at a time. `irq` is a [`bind_interrupts`](embassy_stm32::bind_interrupts)
     /// struct binding `DMA1_CH2` to `dma::InterruptHandler<DMA1_CH2>`.
     ///
-    /// The microphone's first 10 ms, its start-up by its datasheet, are not given out:
-    /// [`Decimator`] drops them from the moment this starts the clock.
+    /// The first 60 ms are not given out: the microphone's start-up, 10 ms by its
+    /// datasheet, and the high-pass's settling after it. [`Decimator`] drops them from the
+    /// moment this starts the clock.
     pub fn new(
         spi: Peri<'d, SPI3>,
         rxdma: Peri<'d, DMA1_CH2>,
@@ -162,7 +163,7 @@ impl<'d> Microphones<'d> {
 
     /// Keeps the other half of every pair of samples from now on: for the bench, to find
     /// [`SELECT`] on a board (a tone is a peak on one half and noise on the other). The
-    /// decimator starts again, and its next 10 ms are not given out.
+    /// decimator starts again, and its next 60 ms are not given out.
     pub fn set_select(&mut self, select: u8) {
         self.decimator = Decimator::new(select);
     }
