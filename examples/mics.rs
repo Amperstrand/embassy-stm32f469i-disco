@@ -67,6 +67,8 @@ async fn main(_spawner: Spawner) {
         seen.samples += r.samples;
         seen.bits += r.bits;
         seen.one_bits += r.one_bits;
+        seen.overruns += r.overruns;
+        seen.busy += r.busy;
         blocks += 1;
         let micros = (embassy_time::Instant::now() - t0).as_micros();
         if micros >= 125_000 {
@@ -75,14 +77,17 @@ async fn main(_spawner: Spawner) {
                 .fold((i16::MAX, i16::MIN), |(a, b), &s| (a.min(s), b.max(s)));
             let mean = block.iter().map(|s| s.unsigned_abs() as u32).sum::<u32>() / BLOCK as u32;
             info!(
-                "{} samples/s; raw PDM bits one: {}/{} = {}‰; level min {} max {} mean-abs {}",
+                "{} samples/s; raw PDM bits one: {}/{} = {}‰; level min {} max {} mean-abs {}; overruns {}; busy {}/{} ms",
                 seen.samples as u64 * 1_000_000 / micros,
                 seen.one_bits,
                 seen.bits,
                 seen.one_bits * 1000 / seen.bits,
                 lo,
                 hi,
-                mean
+                mean,
+                seen.overruns,
+                seen.busy.as_millis(),
+                micros / 1000
             );
             let rate = seen.samples as u64 * 1_000_000 / micros;
             if rate.abs_diff(SAMPLE_HZ as u64) * 20 > SAMPLE_HZ as u64 {

@@ -33,6 +33,7 @@ use embassy_stm32::i2s::{self, Format, Mode, Standard};
 use embassy_stm32::peripherals::{DMA1_CH2, PA4, PB3, PD12, PD13, PD6, SPI3};
 use embassy_stm32::time::Hertz;
 use embassy_stm32::{interrupt, Peri};
+use embassy_time::{Duration, Instant};
 pub use pdm_cic::{Cic, Decimator};
 use stm32_metapac::{RCC, TIM4};
 
@@ -166,12 +167,20 @@ impl<'d> Microphones<'d> {
         self.decimator = Decimator::new(select);
     }
 
-    /// Reads samples into `out`, waiting for the link, and says what it read.
+    /// Reads samples into `out`, waiting for the link, and says what it read: among it, the
+    /// reads that found the receive ring overrun (the reader was too slow, and what the ring
+    /// held is gone) and the time spent in the decimator rather than waiting.
     pub async fn read(&mut self, out: &mut [i16]) -> Read {
         let mut buf = [0u16; 16];
         let mut read = Read::default();
         while read.samples < out.len() {
-            self.i2s.read(&mut buf).await.ok();
+            if self.i2s.read(&mut buf).await.is_err() {
+                // The ring reset itself and filled nothing: `buf` is the last read's, and
+                // pushing it again would make its samples twice.
+                read.overruns += 1;
+                continue;
+            }
+            let started = Instant::now();
             if read.bits == 0 {
                 read.first = buf;
             }
@@ -185,6 +194,7 @@ impl<'d> Microphones<'d> {
                     }
                 }
             }
+            read.busy += started.elapsed();
         }
         read
     }
@@ -203,6 +213,11 @@ pub struct Read {
     pub one_bits: usize,
     /// The first sixteen halfwords as they came, for a look at the wire.
     pub first: [u16; 16],
+    /// Reads that found the ring overrun: what it held was lost. None, while the reader
+    /// keeps up.
+    pub overruns: usize,
+    /// The time spent pushing the wire through the decimator: the reader's load.
+    pub busy: Duration,
 }
 
 /// TIM4: channel 2 gives half of what it counts on PD13, and what it counts is the
