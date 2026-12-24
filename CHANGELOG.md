@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `pdm_cic::Decimator`: the microphone's path from the wire to samples, beside the bare
+  `Cic`. A second-order CIC by 32, a 41-tap FIR at 39,062.5 Hz that lifts the CIC's droop
+  and stops the band that would fold in, every second output kept, and an 18-Hz high-pass.
+  Measured through the code on the host, with the CIC alone beside it: flat within
+  −0.07 dB from 200 Hz to 8 kHz, where the CIC falls 5.16 dB by 8 kHz; the first band that
+  folds in (11.5–27.5 kHz) −50.7 dB down at the worst, where the CIC gives −11.4 dB; an
+  offset of 2500 LSB leaves under 1 LSB, where the CIC passes it. The second band that
+  folds in (31–47 kHz) is the chain's one soft spot: −23.5 dB, against the CIC's −28.6.
+  `mics::Microphones` reads through it; its first 10 ms are the microphone's start-up and
+  are not given out.
+- `pdm-cic/design/fir.py`: the FIR's design, weighted least squares then Q1.15, and its
+  `--check`, which CI runs against the constant in the Rust. The designed taps come no
+  closer than 0.009 of a tap to a rounding's edge.
+- Eight tests in `pdm-cic` for the chain, each holding a number measured through it.
+
+- `tools/panel-cam/tests`: 26 tests of the camera tools without a camera — every measure
+  on its own render, and the geometry on photographs made from the renders at known
+  places. Run in CI by the `hil-screens` job after it writes the renders.
+
+### Changed
+
+- `examples/mics`'s boot self-check feeds the decimator its start-up and reads the chain;
+  what it prints is the chain's ("silence 0 loud …").
+
 ### Fixed
 
 - The camera tools (`tools/panel-cam`), found by tests on inputs whose truth is known:
@@ -34,12 +60,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `examples/mics` built its Goertzel bins from that constant, so the bins it
   printed as 250 Hz to 4 kHz answered 125 Hz to 2 kHz. They are 250 Hz to 8 kHz
   now, thirty-two on two lines.
-
-### Added
-
-- `tools/panel-cam/tests`: 26 tests of the camera tools without a camera — every measure
-  on its own render, and the geometry on photographs made from the renders at known
-  places. Run in CI by the `hil-screens` job after it writes the renders.
 
 ### Documentation
 

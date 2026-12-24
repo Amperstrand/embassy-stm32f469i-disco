@@ -19,7 +19,7 @@ use defmt::{info, warn};
 use embassy_executor::Spawner;
 use embassy_stm32::bind_interrupts;
 use embassy_stm32f469i_disco::mics::{
-    Cic, MicClock, MicPins, Microphones, Read, DECIMATION, SAMPLE_HZ, SELECT,
+    Decimator, MicClock, MicPins, Microphones, Read, SAMPLE_HZ, SELECT,
 };
 use micromath::F32Ext;
 use static_cell::StaticCell;
@@ -218,10 +218,15 @@ async fn clock_report() {
 /// A first-order sigma-delta over a signal, as a microphone's, each bit on the wire once,
 /// on the selected half; a pattern with no relation to it on the other half.
 fn self_check() {
-    fn pdm(signal: impl Fn(usize) -> i32, bits: usize) -> heapless::Vec<u16, 1024> {
+    /// The microphone as the decimator's host tests make one — a first-order sigma-delta, its
+    /// bit on the wire beside a pattern with no relation to it — pushed as it is made.
+    fn hear(signal: impl Fn(usize) -> i32, samples: usize, mut each: impl FnMut(i16)) {
+        // the decimator's start-up first: 195 samples it does not give out
+        const START_UP: usize = 195;
+        let mut d = Decimator::new(SELECT);
         let mut err = 0i32;
-        let mut out: heapless::Vec<u16, 1024> = heapless::Vec::new();
-        for k in 0..bits * 2 {
+        let mut half = 0u16;
+        for k in 0..((samples + START_UP) * 128) {
             let on = if k % 2 == SELECT as usize {
                 err += signal(k / 2);
                 let on = err >= 0;
@@ -230,36 +235,28 @@ fn self_check() {
             } else {
                 (k * 7 + k / 3) & 0x11 != 0
             };
-            if k.is_multiple_of(16) {
-                out.push(0).ok();
-            }
             if on {
-                *out.last_mut().unwrap() |= 1 << (15 - k % 16);
+                half |= 1 << (15 - k % 16);
+            }
+            if k % 16 == 15 {
+                if let Some(s) = d.push(half) {
+                    each(s);
+                }
+                half = 0;
             }
         }
-        out
     }
-    let mut quiet = Cic::new(DECIMATION, SELECT);
     let mut worst = 0i16;
-    for h in pdm(|_| 0, DECIMATION * 40) {
-        if let Some(s) = quiet.push(h) {
-            worst = worst.max(s.saturating_abs());
-        }
-    }
-    let mut loud = Cic::new(DECIMATION, SELECT);
+    hear(|_| 0, 100, |s| worst = worst.max(s.saturating_abs()));
     let mut peak = 0i16;
-    let tone = pdm(
+    hear(
         |k| {
             (0.9 * 16384.0 * (2.0 * core::f32::consts::PI * 500.0 * k as f32 / 1_250_000.0).sin())
                 as i32
         },
-        DECIMATION * 40,
+        100,
+        |s| peak = peak.max(s.saturating_abs()),
     );
-    for h in tone {
-        if let Some(s) = loud.push(h) {
-            peak = peak.max(s.saturating_abs());
-        }
-    }
     if worst <= 64 && peak > 20000 {
         info!(
             "decimator: silence {} loud {} — as it should be",
