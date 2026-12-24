@@ -117,19 +117,25 @@ interrupt, neither of which this package uses.)
 
 **State:** `embassy_stm32::init` sets the flash latency for its clock with a write of the
 whole of `FLASH_ACR`, which zeroes the rest of the register: the prefetch, the instruction
-cache and the data cache (embassy-stm32 0.6.0, `src/rcc/f247.rs`, every F2, F4 and F7). On
-the board (2026-12-24) the register read `0x00000005` after `init`: five wait states at
-180 MHz, and nothing else.
+cache and the data cache (embassy-stm32 0.6.0, `src/rcc/f247.rs`, every F2, F4 and F7; its
+`main` the same, 2026-12-24). On the board the register read `0x00000005` after `init`: five
+wait states at 180 MHz, and nothing else. ST's own HAL turns the three on in `HAL_Init`, each
+behind a constant whose template value is `1U`, and sets the latency through a write of the
+register's first byte, which leaves them alone — so on this chip the accelerator is the
+maker's default.
 
 **What it means:** every fetch from flash waits the full latency. Measured on the same
 code, the microphone decimator of `pdm-cic` with its reader: busy a quarter of the core with
 the accelerator off, a sixth with it on; each FIR output 950 cycles, then 630. The core's
 cycle counter read 180 MHz either way.
 
-**Workaround:** [`flash_accelerator_on`](../src/flash.rs) after `init`. `examples/mics` does.
-Not yet: the other examples, the HIL suites, anything with the display or USB up — those
-want a run of the battery with it on first ([docs/microphones.md](microphones.md), "What it
-costs").
+**Workaround — now the package's way:** [`init`](../src/lib.rs), which is
+`embassy_stm32::init` and then [`flash_accelerator_on`](../src/flash.rs). Every example and
+every on-target test starts through it, save `examples/mics`, whose subject is the register
+embassy's `init` leaves. A program that calls `embassy_stm32::init` itself calls
+`flash_accelerator_on` after it. **Run with it on:** the whole battery, 2026-12-24 — the same
+readings as without it (AGENTS.md, "Test Date: 2026-12-24"). Not seen with it on: how the
+panel looks.
 
 **Not reported upstream.** By this package's rule, that waits for the owner; the write-up
 for that decision, with the evidence, is [#78](https://github.com/Amperstrand/embassy-stm32f469i-disco/issues/78).
