@@ -122,7 +122,10 @@ impl Cic {
 /// The CIC's decimation in [`Decimator`]: 32 kept bits to a sample at 39,062.5 Hz.
 const R: usize = 32;
 
-/// A second-order CIC by 32: [`Cic`]'s arithmetic at one decimation, on kept bits.
+/// A second-order CIC by 32: [`Cic`]'s arithmetic at one decimation. Its integrators are
+/// two fields that whoever pushes bits adds to — eight rounds for a halfword of the wire,
+/// kept in that function's registers between the loads and the stores — and its combs are
+/// [`Self::comb`], run when 32 bits have made a sample.
 #[derive(Clone, Copy)]
 struct Cic32 {
     i1: i32,
@@ -146,15 +149,24 @@ impl Cic32 {
     }
 
     /// One kept bit, ±1. A sample every 32; the first two are the combs filling.
+    /// The tests' way in: the wire's halfwords go through [`Chain::push_halfword`].
+    #[cfg(test)]
     #[inline]
     fn push_bit(&mut self, x: i32) -> Option<i16> {
         self.i1 = self.i1.wrapping_add(x);
         self.i2 = self.i2.wrapping_add(self.i1);
         self.n += 1;
-        if self.n as usize != R {
+        if self.n != R as u8 {
             return None;
         }
         self.n = 0;
+        self.comb()
+    }
+
+    /// The combs on the integrator's last value: a sample of the CIC, the first two left
+    /// out while they fill.
+    #[inline]
+    fn comb(&mut self) -> Option<i16> {
         let y = self.i2;
         let d1 = y.wrapping_sub(self.c1);
         let d2 = d1.wrapping_sub(self.c2);
@@ -179,26 +191,50 @@ const HB: [i16; 21] = [
 ];
 
 /// The 41-tap FIR: symmetric, `HB[20]` at its centre.
+///
+/// Its history is a line of 82 places in which every input is written twice, 41 apart, and
+/// the place moves down by one each time: the 41 inputs an output needs are then always
+/// contiguous behind it, with nothing to slide. (It was a sliding 41: a `memmove` of 80
+/// bytes for every output, 39,062 times a second.) Each input is kept as a word, so that a
+/// load brings it whole: as a halfword, each of the 41 loads had to be widened, and paid
+/// the memory twice.
 #[derive(Clone, Copy)]
 struct Fir41 {
-    z: [i16; 41],
+    z: [i32; 82],
+    /// Where the last input was written, and 41 places below it.
+    pos: usize,
 }
 
 impl Fir41 {
     const fn new() -> Self {
-        Fir41 { z: [0; 41] }
+        Fir41 {
+            z: [0; 82],
+            pos: 40,
+        }
     }
 
+    /// Takes an input, and evaluates the FIR on it only when `evaluate` is set, giving the
+    /// output then, rounded and clamped to i16. [`Decimator`] keeps every second output, and
+    /// asks for only those.
     #[inline]
-    fn push(&mut self, x: i16) -> i16 {
-        self.z.copy_within(0..40, 1);
-        self.z[0] = x;
-        // the centre tap alone; each other tap with the two samples it shares it with
-        let mut acc: i64 = HB[20] as i64 * self.z[20] as i64;
-        for (&h, (&a, &b)) in HB.iter().zip(self.z.iter().zip(self.z[21..].iter().rev())) {
-            acc += h as i64 * (a as i64 + b as i64);
+    fn push(&mut self, x: i16, evaluate: bool) -> Option<i16> {
+        self.pos = if self.pos == 0 { 40 } else { self.pos - 1 };
+        let p = self.pos;
+        self.z[p] = x as i32;
+        self.z[p + 41] = x as i32;
+        if !evaluate {
+            return None;
         }
-        (((acc + 16384) >> 15) as i32).clamp(-32768, 32767) as i16
+        // The centre tap alone; each other tap with the two inputs it shares it with. Every
+        // product is 32-bit — a tap is at most 17,580, a pair of inputs at most 65,535 — and
+        // only the sum needs more: on a Cortex-M4 a 64-bit product is four instructions
+        // where this is one.
+        let z = &self.z[p..p + 41];
+        let mut acc: i64 = i64::from(HB[20] as i32 * z[20]);
+        for k in 0..20 {
+            acc += i64::from(HB[k] as i32 * (z[k] + z[40 - k]));
+        }
+        Some((((acc + 16384) >> 15) as i32).clamp(-32768, 32767) as i16)
     }
 }
 
@@ -257,14 +293,57 @@ impl Chain {
         }
     }
 
+    /// One kept bit, ±1. The tests' way in: the wire's halfwords go by `push_halfword`.
+    #[cfg(test)]
     #[inline]
     fn push_bit(&mut self, x: i32) -> Option<i16> {
         let s = self.cic.push_bit(x)?;
-        let y = self.fir.push(s);
-        self.k += 1;
-        if self.k % 2 != 1 {
-            return None; // the FIR is linear phase: every second output is the decimation by 2
+        self.after_cic(s)
+    }
+
+    /// Eight kept bits of one halfword of the wire, each beside a bit that is not read:
+    /// `select` says which of every pair they are on the wire (0: bit 15 down by 2; 1:
+    /// bit 14), most significant first. A sample when one is due.
+    ///
+    /// This runs for every halfword the link brings, 156,250 times a second, so the eight
+    /// rounds of the CIC are made here, with the integrators in registers from their load to
+    /// their store, and nothing is called between: what follows a sample of its own — the
+    /// FIR, the keeping of every second output, the start-up's discard, the high-pass — is
+    /// another function, reached once in four halfwords. On the board on 2026-12-24 this
+    /// was eight calls a halfword, each reloading the chain's state: 1,193 cycles where the
+    /// arithmetic is a few dozen, and the reader fell a fifth behind the wire.
+    #[inline]
+    fn push_halfword(&mut self, data: u16, select: u32) -> Option<i16> {
+        // the first bit in time to bit 15, wherever on the wire the halfword keeps them
+        let data = (data & (0xAAAA >> select)) << select;
+        let cic = &mut self.cic;
+        let (mut i1, mut i2) = (cic.i1, cic.i2);
+        for k in 0..8 {
+            i1 = i1.wrapping_add(if data & (1 << (15 - 2 * k)) != 0 {
+                1
+            } else {
+                -1
+            });
+            i2 = i2.wrapping_add(i1);
         }
+        cic.i1 = i1;
+        cic.i2 = i2;
+        cic.n += 8;
+        if cic.n != 32 {
+            return None;
+        }
+        cic.n = 0;
+        let s = cic.comb()?;
+        self.after_cic(s)
+    }
+
+    /// What comes after the CIC, once its 32 bits make a sample. Once in 32 kept bits.
+    #[inline(never)]
+    fn after_cic(&mut self, s: i16) -> Option<i16> {
+        self.k += 1;
+        // The FIR is linear phase: keeping every second output is the decimation by 2, so
+        // only every second one is evaluated at all.
+        let y = self.fir.push(s, self.k % 2 == 1)?;
         if self.dropped < START_UP_SAMPLES {
             self.dropped += 1;
             return None;
@@ -279,17 +358,19 @@ impl Chain {
 ///
 /// For an IMP34DT05 clocked at 1.25 MHz: a sample every 64 kept bits, 19,531.25 a second.
 /// What that buys over [`Cic`], as the host tests measure it through this code: the
-/// passband flat within a hundredth of a decibel from 200 Hz to 8 kHz, where the CIC alone
+/// passband flat within a tenth of a decibel from 200 Hz to 8 kHz, where the CIC alone
 /// falls 5 dB by 8 kHz; the first band that folds in on decimating, 11.5–27.5 kHz, more
 /// than 50 dB down, where the CIC alone gives 11; and the microphone's offset taken out,
-/// where the CIC passes it. The FIR and the high-pass each cost a sample's worth of
-/// arithmetic at 39 kHz and 19.5 kHz: about two per cent of a 180-MHz Cortex-M4.
+/// where the CIC passes it. On a 180-MHz Cortex-M4, on the board, the whole of it is about
+/// a sixth of the core: a hundred cycles a halfword for the CIC, six hundred for each FIR
+/// output — with the flash accelerator on, which the HAL's `init` leaves off.
 ///
 /// The first 10 ms after [`Decimator::new`] are not given out: the microphone's own
 /// start-up, by its datasheet.
 #[derive(Clone, Copy)]
 pub struct Decimator {
-    pair: Pair,
+    /// Which of every two bits on the wire is the microphone's: 0 or 1.
+    select: u8,
     chain: Chain,
 }
 
@@ -299,7 +380,7 @@ impl Decimator {
     /// its clock starting now.
     pub const fn new(select: u8) -> Self {
         Decimator {
-            pair: Pair::new(select),
+            select: select & 1,
             chain: Chain::new(),
         }
     }
@@ -307,18 +388,8 @@ impl Decimator {
     /// A halfword from the wire, most significant bit first; a sample when one is due
     /// (every 64 kept bits, after the first 10 ms).
     pub fn push(&mut self, half: u16) -> Option<i16> {
-        let mut out = None;
-        for bit in (0..16).rev() {
-            // Every second bit on the wire is the microphone's; the other is a floating line.
-            if !self.pair.take() {
-                continue;
-            }
-            let x = if half & (1 << bit) != 0 { 1 } else { -1 };
-            if let Some(s) = self.chain.push_bit(x) {
-                out = Some(s);
-            }
-        }
-        out
+        let select = self.select as u32;
+        self.chain.push_halfword(half, select)
     }
 }
 
@@ -702,6 +773,86 @@ mod chain {
             fundamental.abs() < 1.0,
             "the clipped sine's fundamental: {fundamental:+.2} dB from 4/pi"
         );
+    }
+
+    #[test]
+    fn a_halfword_at_a_time_is_a_bit_at_a_time_bit_for_bit() {
+        // `Decimator::push` takes the wire's eight kept bits as three sums and evaluates the
+        // FIR only on the outputs it keeps. The chain's own bit-at-a-time way — `push_bit`,
+        // every FIR output made, every second kept — is the reference: the two must give the
+        // same samples, not nearly the same ones. Two tones, an offset, a little noise, and
+        // both halves of the wire.
+        let signal = |k: usize| {
+            let t = k as f64 / BIT_HZ;
+            0.4 * (2.0 * PI * 700.0 * t).sin()
+                + 0.3 * (2.0 * PI * 3100.0 * t).sin()
+                + 0.1 * (2.0 * PI * 7900.0 * t).sin()
+                - 1500.0 / 32768.0
+                + 0.02 * ((k * 2654435761usize) % 1009) as f64 / 1009.0
+        };
+        for select in [0u8, 1u8] {
+            let mut by_halfword = Decimator::new(select);
+            let mut by_bit = Chain::new();
+            let (mut half, mut wire) = (0u16, 0usize);
+            let (mut from_halfwords, mut from_bits) = (Vec::new(), Vec::new());
+            each_bit(signal, |b| {
+                // the bit the microphone gives is twice on the wire: itself on its half, a
+                // pattern with no relation to it on the other
+                for place in 0..2 {
+                    let on = if place == select as usize {
+                        b == 1
+                    } else {
+                        (wire * 7 + wire / 3) & 0x11 != 0
+                    };
+                    if on {
+                        half |= 1 << (15 - wire % 16);
+                    }
+                    wire += 1;
+                    if wire % 16 == 0 {
+                        if let Some(s) = by_halfword.push(half) {
+                            from_halfwords.push(s);
+                        }
+                        half = 0;
+                    }
+                }
+                if let Some(s) = by_bit.push_bit(if b == 1 { 1 } else { -1 }) {
+                    from_bits.push(s);
+                }
+            });
+            assert!(!from_bits.is_empty());
+            assert_eq!(from_halfwords, from_bits, "select {select}");
+        }
+    }
+
+    #[test]
+    fn the_fir_is_its_definition_whatever_its_history_line() {
+        // The line in which the FIR keeps its inputs is double long and every input is in
+        // it twice; only the kept outputs are evaluated. None of that may show: against a
+        // thousand and a half inputs, each kept output is the sum of each tap by the input
+        // it belongs to, written out here from the kernel — rounded and clamped as the FIR
+        // rounds and clamps.
+        let mut fir = Fir41::new();
+        let mut newest_first: Vec<i16> = Vec::new();
+        let mut state = 1u32;
+        for n in 0..3000 {
+            state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            let x = (state >> 16) as i16;
+            newest_first.insert(0, x);
+            newest_first.truncate(41);
+            let kept = n % 2 == 1;
+            let got = fir.push(x, kept);
+            if !kept {
+                assert_eq!(got, None, "output {n} was not kept");
+                continue;
+            }
+            let mut acc: i64 = 0;
+            for k in 0..41usize {
+                let tap = if k <= 20 { HB[k] } else { HB[40 - k] } as i64;
+                acc += tap * newest_first.get(k).copied().unwrap_or(0) as i64; // a zero line to start
+            }
+            let want = (((acc + 16384) >> 15) as i32).clamp(-32768, 32767) as i16;
+            assert_eq!(got, Some(want), "output {n}");
+        }
     }
 
     #[test]
