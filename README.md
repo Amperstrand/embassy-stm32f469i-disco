@@ -212,6 +212,7 @@ See `examples/async_cdc_minimal.rs` for a complete USB CDC example.
 | `SDRAM_SIZE_BYTES` | const | 16_777_216 (16 MB) |
 | `mics::Microphones` | struct | The IMP34DT05 microphones over SPI3 ([docs/microphones.md](docs/microphones.md)) |
 | `mics::MicPins` / `mics::MicClock` | struct / enum | The microphone pin set; where TIM4's clock comes from |
+| `flash::flash_accelerator_on` | function | Turns on the chip's flash accelerator, which `embassy_stm32::init` leaves off; returns `FLASH_ACR` as it then reads ([docs/microphones.md](docs/microphones.md), "What it costs") |
 | `mics::Cic` / `mics::Decimator` | struct | The PDM decimators, from the `pdm-cic` workspace member: the bare second-order CIC, and the chain `Microphones` reads through ([docs/microphones.md](docs/microphones.md), "The decimator") |
 
 ## Known Issues
