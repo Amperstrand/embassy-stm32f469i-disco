@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `init(config)`: `embassy_stm32::init` with the BSP's clock presets, then the chip's
+  flash accelerator, which embassy's `init` leaves off.
 - `pdm_cic::Decimator`: the microphone's path from the wire to samples, beside the bare
   `Cic`. A second-order CIC by 32, a 41-tap FIR at 39,062.5 Hz that lifts the CIC's droop
   and stops the band that would fold in, every second output kept, and an 18-Hz high-pass.
@@ -36,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Every example and every on-target test starts the chip through
+  `embassy_stm32f469i_disco::init(config)`: `embassy_stm32::init`, then the flash accelerator
+  on. The one exception is `examples/mics`, whose subject is the register embassy's `init`
+  leaves. Until now all of them ran with the accelerator off, each fetch from flash waiting
+  the full latency — on the board a quarter of the core more for the microphone decimator and
+  its reader (2026-12-24).
 - `examples/mics`'s boot self-check feeds the decimator its start-up and reads the chain;
   what it prints is the chain's ("silence 0 loud …").
 

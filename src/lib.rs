@@ -26,6 +26,20 @@ pub mod clock;
 pub mod flash;
 pub mod usb;
 
+/// Starts the chip: [`embassy_stm32::init`] with the BSP's clock presets, and then the
+/// chip's flash accelerator, which embassy's `init` leaves off ([`flash::flash_accelerator_on`]).
+///
+/// Every example and on-target test in this package starts here. A program that calls
+/// [`embassy_stm32::init`] itself runs from flash with each fetch waiting the full latency:
+/// a quarter of the core more, on the board, for the microphone decimator and its reader
+/// (2026-12-24). The presets are [`config_180`], [`config_168`], [`config_usb_only`] and
+/// [`config_180_i2s`]; any `embassy_stm32::Config` will do.
+pub fn init(config: embassy_stm32::Config) -> embassy_stm32::Peripherals {
+    let peripherals = embassy_stm32::init(config);
+    flash::flash_accelerator_on();
+    peripherals
+}
+
 pub use clock::{
     config_168, config_180, config_180_i2s, config_usb_only, SYSCLK_HZ_168, SYSCLK_HZ_180,
 };

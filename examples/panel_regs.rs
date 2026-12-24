@@ -64,7 +64,7 @@ fn read_panel_registers(board: &mut Board) {
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
-    let p = embassy_stm32::init(config_180());
+    let p = embassy_stm32f469i_disco::init(config_180());
     let mut board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
     {
         let mut fb = board.display.fb();

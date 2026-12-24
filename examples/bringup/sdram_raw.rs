@@ -14,7 +14,7 @@ use embassy_time::Timer;
 
 #[embassy_executor::main]
 async fn main(_spawner: embassy_executor::Spawner) {
-    let p = embassy_stm32::init(Config::default());
+    let p = embassy_stm32f469i_disco::init(Config::default());
 
     defmt::info!("Starting SDRAM test...");
 

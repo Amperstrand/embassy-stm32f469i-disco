@@ -236,7 +236,7 @@ fn draw_summary(
 
 #[embassy_executor::main]
 async fn main(_spawner: embassy_executor::Spawner) {
-    let p = embassy_stm32::init(config_180());
+    let p = embassy_stm32f469i_disco::init(config_180());
 
     defmt::info!("=== Hardware Diagnostics v0.2.0 ===");
 

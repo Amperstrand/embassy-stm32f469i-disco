@@ -18,7 +18,7 @@ use {defmt_rtt as _, panic_probe as _};
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
-    let p = embassy_stm32::init(embassy_stm32f469i_disco::config_180_i2s());
+    let p = embassy_stm32f469i_disco::init(embassy_stm32f469i_disco::config_180_i2s());
     RCC.apb1enr().modify(|w| w.set_tim4en(true));
     RCC.apb1rstr().modify(|w| w.set_tim4rst(true));
     RCC.apb1rstr().modify(|w| w.set_tim4rst(false));

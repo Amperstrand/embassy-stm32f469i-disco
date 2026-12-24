@@ -93,7 +93,7 @@ const NT35510_RASET_PORTRAIT: &[u8] = &[NT35510_CMD_RASET, 0x00, 0x00, 0x03, 0x1
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
-    let p = embassy_stm32::init(config_180());
+    let p = embassy_stm32f469i_disco::init(config_180());
     info!("display_minimal: starting (portrait 480x800)");
 
     // ── SDRAM init (must be before moving peripherals out of p) ──

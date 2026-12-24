@@ -28,7 +28,7 @@ bind_interrupts!(struct Irqs {
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
-    let p = embassy_stm32::init(config_usb_only());
+    let p = embassy_stm32f469i_disco::init(config_usb_only());
 
     embassy_stm32f469i_disco::reset_usb_phy();
 

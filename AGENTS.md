@@ -170,7 +170,7 @@ Re-run it when the wave moves.
 
 ## Clock Configurations
 
-Use [`config_180()`], [`config_168()`], or [`config_usb_only()`] from `src/clock.rs` — do not manually configure PLL/PLLSAI.
+Use [`config_180()`], [`config_168()`], [`config_usb_only()`] or [`config_180_i2s()`] from `src/clock.rs` — do not manually configure PLL/PLLSAI — and start the chip through `embassy_stm32f469i_disco::init(config)`, which is `embassy_stm32::init` followed by the flash accelerator that embassy's `init` leaves off (`docs/known-issues.md`).
 
 | Config | Sysclk | 48MHz source | USB | RNG | Display | Used by |
 |--------|--------|-------------|-----|-----|---------|---------|
