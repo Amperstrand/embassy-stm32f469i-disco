@@ -17,8 +17,9 @@ use stm32_metapac::FLASH;
 /// the register over RTT.
 ///
 /// This sets them, and returns what the register then holds. [`crate::init`] calls it after
-/// [`embassy_stm32::init`], so every example and on-target test in this package has the
-/// accelerator on; a program that calls `embassy_stm32::init` itself calls this after it.
+/// [`embassy_stm32::init`], so every example but `mics` and every on-target test in this
+/// package has the accelerator on; a program that calls `embassy_stm32::init` itself calls
+/// this after it.
 pub fn flash_accelerator_on() -> u32 {
     FLASH.acr().modify(|w| {
         w.set_prften(true);

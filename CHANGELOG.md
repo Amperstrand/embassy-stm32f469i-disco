@@ -77,6 +77,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- The package job's comment, in ci.yml, names both of the blockers it waits on:
+  `nt35510` 0.2.1 on crates.io, and `pdm-cic` 0.1.0 — a path dependency without a version
+  since #77. It named one.
 - `docs/microphones.md`: the microphone's noise floor through the chain, in silence,
   over fifty-five seconds after its start-up — −93 dBFS a bin, −104 at the quietest, rising
   to −80 at 8 kHz where the second band folds in; 12–24 dB under the bare CIC's from 250 Hz

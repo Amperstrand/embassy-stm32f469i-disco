@@ -61,7 +61,8 @@ let _tx = board.sdram_remainders.usart6_tx;
 
 `init` is `embassy_stm32::init` with the BSP's clock presets behind it, and then the chip's
 flash accelerator — which `embassy_stm32::init` leaves off, so that every fetch from flash
-waits the full latency. Every example and on-target test in this package starts through it
+waits the full latency. Every example but `mics` — which shows that register — and every
+on-target test in this package start through it
 ([docs/known-issues.md](docs/known-issues.md), "The Flash Accelerator Is Off After `init`").
 
 See `examples/board_display.rs` and `examples/board_touch.rs` for complete working examples.
