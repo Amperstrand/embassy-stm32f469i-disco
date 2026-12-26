@@ -312,7 +312,7 @@ impl embedded_hal_02::blocking::delay::DelayMs<u32> for BusyDelay {
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
-    let p = embassy_stm32::init(config_180());
+    let p = embassy_stm32f469i_disco::init(config_180());
     info!("embassy_display_bsp_minimal: start");
 
     let sdram = embassy_stm32f469i_disco::sdram_init!(p);

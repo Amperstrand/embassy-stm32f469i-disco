@@ -49,6 +49,20 @@ of the eight holds photographed (the rest were lost to the camera that day).
 that makes reads safe in video mode without the restart was not found), and
 that a read can never move the picture *between* the read and the restart.
 
+**What the reference manual says, and what it does not** (RM0386 §18.9.4).
+MRD_TIME is the time a read may take, in lane byte clock cycles, and is used
+"to determine if there is time to complete a read command in a BLLP period"; a
+read that does not fit is "dispatched on the last line of a frame", and then
+"the video transmission must be stopped during this period". This package, like
+ST's board file, leaves MRD_TIME at 0. What the host does with no time at all
+for a read, the manual does not say: the restart after each read is what the
+camera showed to work, not a consequence the manual states.
+
+**Where it was found and analysed:** the bench scripts that became
+[`tools/panel-cam`](../tools/panel-cam), on 2026-12-21; the ways other
+ecosystems check a DSI link are §2 of
+[the display research](research/2026-12-21-display-testing-ecosystems.md).
+
 ## DSI Panel Auto-Detection
 
 **Issue:** DSI reads failed during panel auto-detection (3/3 retries) until
@@ -79,6 +93,64 @@ let mut display = embassy_stm32f469i_disco::DisplayCtrl::try_new(
 )
 .expect("display init");
 ```
+
+## The Tearing-Effect Input Is Wired and Not Read
+
+**State:** `DisplayCtrl::try_new` — and so `Board::try_new` — takes PJ2, the DSI
+host's tearing-effect input (AF13), and the panel is told to send a pulse at
+each vertical blank (`TEEON`, in the `nt35510` crate). The host is never told to
+listen to the pin: `DSI_WCFGR.TESRC` is written nowhere in this package, and its
+reset value is the DSI link (RM0386, DSI_WCFGR: "0: DSI Link, 1: External pin").
+
+**What it means:** nothing here waits for the panel's blank by that line. The
+back buffer's swap waits by the LTDC's own reload at vertical blanking
+(`DisplayCtrl::swap_buffers`), which needs no tearing-effect line.
+
+**If a redraw is ever synchronised to the panel:** set `TESRC` to the pin — only
+while the host is stopped; the manual says the bit "must only be changed when
+DSI Host is stopped (DSI_CR.EN = 0)" — and read the wrapper's tearing-effect
+flag. Not done, not run. (ES0321 Rev 14, §2.8.1, asks for the pin and not the
+link; its failure needs the Adapted Command mode and the tearing-effect
+interrupt, neither of which this package uses.)
+
+## The Flash Accelerator Is Off After `init`
+
+**State:** `embassy_stm32::init` sets the flash latency for its clock with a write of the
+whole of `FLASH_ACR`, which zeroes the rest of the register: the prefetch, the instruction
+cache and the data cache (embassy-stm32 0.6.0, `src/rcc/f247.rs`, every F2, F4 and F7; its
+`main` the same, 2026-12-24). On the board the register read `0x00000005` after `init`: five
+wait states at 180 MHz, and nothing else. ST's own HAL turns the three on in `HAL_Init`, each
+behind a constant whose template value is `1U`, and sets the latency through a write of the
+register's first byte, which leaves them alone — so on this chip the accelerator is the
+maker's default.
+
+**What it means:** every fetch from flash waits the full latency. Measured on the same
+code, the microphone decimator of `pdm-cic` with its reader: busy a quarter of the core with
+the accelerator off, a sixth with it on; each FIR output 950 cycles, then 630. The core's
+cycle counter read 180 MHz either way.
+
+**Workaround — now the package's way:** [`init`](../src/lib.rs), which is
+`embassy_stm32::init` and then [`flash_accelerator_on`](../src/flash.rs). Every example and
+every on-target test starts through it, save `examples/mics`, whose subject is the register
+embassy's `init` leaves. A program that calls `embassy_stm32::init` itself calls
+`flash_accelerator_on` after it. **Run with it on:** the whole battery, 2026-12-24 — the same
+readings as without it (AGENTS.md, "Test Date: 2026-12-24"). Not seen with it on: how the
+panel looks.
+
+**Not reported upstream.** By this package's rule, that waits for the owner; the write-up
+for that decision, with the evidence, is [#78](https://github.com/Amperstrand/embassy-stm32f469i-disco/issues/78).
+
+## One Board's Microphone Clock Path Is Open
+
+**State:** on the board at the `f469-specter-film` seat, SB6 is open: the I2S bit
+clock never comes back on PD12, and ST's way of clocking the microphones — TIM4
+counting that return — gives them none. `MicClock::Timer` has TIM4 count its own
+clock instead, synchronous with the I2S by construction; the microphones read at
+19,531 samples a second.
+
+**What it means:** `MicClock::FromPin`, ST's path, is for a board whose SB6 is
+closed and has not run on one. Where the strap is, what was measured and what
+was not: [`docs/microphones.md`](microphones.md).
 
 ## FT6X06 Phantom Touches
 
@@ -120,12 +192,6 @@ See [USB-GUIDE.md](USB-GUIDE.md) for full USB CDC setup instructions.
 **Status:** Not tested on this board.
 
 The `sdio_raw_test` example that this section once named does not exist in this tree (an AGENTS.md architecture map listed it; it never landed). SDIO is out of scope for the primary wallet use case.
-
-## DCS reads in video mode moved the panel's picture (fixed 2026-12-21)
-
-**Issue:** a DCS read issued while the DSI host streamed video mode moved the panel's picture. Found and fixed on 2026-12-21 by the bench scripts that became `tools/panel-cam` ("The tooling moved here from the bench scripts that found the DCS read fault on 2026-12-21" — [docs/panel-cam.md](panel-cam.md)); the safe-read analysis is §2 of the display research ([docs/research/2026-12-21-display-testing-ecosystems.md](research/2026-12-21-display-testing-ecosystems.md)).
-
-**Workaround:** reads belong at boot, before the video stream starts, or wrapped in stop-video → read → restart.
 
 ## Related Documentation
 

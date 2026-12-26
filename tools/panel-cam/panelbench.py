@@ -151,9 +151,32 @@ def ruler(rgb, axis):
             "max_error_px": round(float(np.max(np.abs(errors))), 2) if errors else None}
 
 
+def period(profile):
+    """The fundamental period of a periodic profile, in samples. The grating cards are
+    one-pixel lines every N pixels, and a line train's spectrum is flat: every harmonic
+    as strong as the first. So the tallest bin alone is not the period — on the render, with
+    220 samples across a tile, the 8 and 16 tiles read 4.0 (2026-12-22). The period is the
+    lowest strong peak of which the other strong peaks are harmonics."""
+    x = np.asarray(profile, dtype=float)
+    x = (x - x.mean()) * np.hanning(len(x))
+    n = 4096
+    spec = np.abs(np.fft.rfft(x, n))
+    top = float(spec.max())
+    strong = [i for i in range(1, len(spec)) if spec[i] > 0.5 * top and spec[i] >= spec[i - 1]
+              and (i + 1 == len(spec) or spec[i] >= spec[i + 1])]
+    for i in strong:
+        f = i / n
+        if all(abs((j / n) / f - round((j / n) / f)) < 0.07 for j in strong if j > i):
+            if i + 1 < len(spec):  # between the bins: a parabola through the peak and its neighbours
+                den = spec[i - 1] - 2 * spec[i] + spec[i + 1]
+                f = (i + (0.5 * (spec[i - 1] - spec[i + 1]) / den if den else 0.0)) / n
+            return 1.0 / f
+    return n / float(spec.argmax())
+
+
 def gratings(rgb):
     """Modulation of each tile: (max - min) / (max + min) of the luminance across the
-    tile's middle, and the period the camera sees, from the spectrum's peak."""
+    tile's middle, and the period the camera sees, by `period`."""
     L = lum(rgb)
     out = []
     for row, pitch in enumerate((2, 4, 8, 16)):
@@ -162,11 +185,9 @@ def gratings(rgb):
             tile = L[y0:y0 + 80, 10:230] if col == 0 else L[y0:y0 + 80, 250:470]
             profile = tile.mean(axis=0 if col == 0 else 1)
             mx, mn = float(profile.max()), float(profile.min())
-            spec = np.abs(np.fft.rfft(profile - profile.mean()))
-            k = int(spec[1:].argmax()) + 1
             out.append({"direction": direction, "pitch_px": pitch,
                         "modulation": round((mx - mn) / (mx + mn + 1e-9), 3),
-                        "period_seen_px": round(len(profile) / k, 2)})
+                        "period_seen_px": round(period(profile), 2)})
     return out
 
 
@@ -241,12 +262,19 @@ def measure(photo, card, render):
     if card == "corner":
         return corner(rgb)
     if card == "text":
-        ref = Image.open(render).convert("RGB")
-        dx, dy, peak = pm.shift(ref, Image.fromarray(rgb.astype(np.uint8)))
-        a = lum(rgb)[200:660, 20:460]; b = lum(np.asarray(ref).astype(float))[200:660, 20:460]
-        corr = float(np.corrcoef(a.ravel(), b.ravel())[0, 1])
-        return {"shift_of_panel_px": [dx, dy], "peak": round(peak, 2), "correlation": round(corr, 3)}
+        return text(rgb, render)
     return {}
+
+
+def text(rgb, render):
+    """The text card against the host's render of it: by how many pixels the panel is
+    shifted, how sharp that answer is, and how well the two agree where the text is."""
+    ref = Image.open(render).convert("RGB")
+    dx, dy, peak = pm.shift(ref, Image.fromarray(rgb.astype(np.uint8)))
+    a = lum(rgb)[200:660, 20:460]
+    b = lum(np.asarray(ref).astype(float))[200:660, 20:460]
+    corr = float(np.corrcoef(a.ravel(), b.ravel())[0, 1])
+    return {"shift_of_panel_px": [dx, dy], "peak": round(peak, 2), "correlation": round(corr, 3)}
 
 
 RIG = None

@@ -7,19 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- **Landscape on the NT35510 showed black: the panel answered its registers and drew
-  nothing.** The stream was timed with the header's "landscape" macros — the portrait's
-  porches exchanged, 420 pixel clocks of blanking to a line and 70 lines to a frame — and
-  the panel lights nothing so timed. The porches are the portrait's in both orientations,
-  for both panels, as the OTM8009A's header says of it; only the active area turns. And
-  with the panel's MADCTL turned (MV), its long axis is its columns: landscape asks for
-  CASET 0..799 and RASET 0..479, as ST's and Zephyr's drivers give it. On the board
-  (2026-12-25): the landscape cards whole, at 46.5 Hz. `examples/landscape_probe` and
-  `landscape_regs` are how it was found: eight interventions one register at a time.
-
 ### Added
+
+- `init(config)`: `embassy_stm32::init` with the BSP's clock presets, then the chip's
+  flash accelerator, which embassy's `init` leaves off.
+- `pdm_cic::Decimator`: the microphone's path from the wire to samples, beside the bare
+  `Cic`. A second-order CIC by 32, a 41-tap FIR at 39,062.5 Hz that lifts the CIC's droop
+  and stops the band that would fold in, every second output kept, and an 18-Hz high-pass.
+  Measured through the code on the host, with the CIC alone beside it: flat within
+  −0.07 dB from 200 Hz to 8 kHz, where the CIC falls 5.16 dB by 8 kHz; the first band that
+  folds in (11.5–27.5 kHz) −50.7 dB down at the worst, where the CIC gives −11.4 dB; an
+  offset of 2500 LSB leaves under 1 LSB, where the CIC passes it. The second band that
+  folds in (31–47 kHz) is the chain's one soft spot: −23.5 dB, against the CIC's −28.6.
+  `mics::Microphones` reads through it.
+- `flash::flash_accelerator_on`: the chip's flash accelerator — prefetch, instruction
+  cache, data cache — which `embassy_stm32::init` leaves off on every F4 and F7 by writing
+  the whole of `FLASH_ACR`. On the board the register read `0x00000005` after `init`.
+  Measured on one and the same code (the microphone decimator and its reader): a quarter
+  of the core with it off, a sixth with it on. `examples/mics` turns it on and says what
+  the register read. The other examples do not yet: a run of the battery with it on comes
+  first.
+- `pdm-cic/design/fir.py`: the FIR's design, weighted least squares then Q1.15, and its
+  `--check`, which CI runs against the constant in the Rust. The designed taps come no
+  closer than 0.009 of a tap to a rounding's edge.
+- Eight tests in `pdm-cic` for the chain, each holding a number measured through it.
+
+- `tools/panel-cam/tests`: 26 tests of the camera tools without a camera — every measure
+  on its own render, and the geometry on photographs made from the renders at known
+  places. Run in CI by the `hil-screens` job after it writes the renders.
 
 - `examples/read_with_picture`, `read_one` and `read_spaced`: DCS reads with the picture
   up — fifteen registers in eight rounds back to back, one register once, and one register
@@ -31,6 +46,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `examples/sleep_wake`: the panel put to sleep, held dark, woken and configured again,
   with the same picture drawn after. On the board (2026-12-25): the picture comes back
   whole.
+
+### Changed
+
+- Every example and every on-target test starts the chip through
+  `embassy_stm32f469i_disco::init(config)`: `embassy_stm32::init`, then the flash accelerator
+  on. The one exception is `examples/mics`, whose subject is the register embassy's `init`
+  leaves. Until now all of them ran with the accelerator off, each fetch from flash waiting
+  the full latency — on the board a quarter of the core more for the microphone decimator and
+  its reader (2026-12-24).
+- `examples/mics`'s boot self-check feeds the decimator its start-up and reads the chain;
+  what it prints is the chain's ("silence 0 loud …").
+
+### Fixed
+
+- The camera tools (`tools/panel-cam`), found by tests on inputs whose truth is known:
+  - `panelmeasure.frame_quad` had never read the panel's frame aright — left and top at
+    the line 10 px in, right and bottom some 40 px outside it (31 px at the corners on a
+    photograph whose corners were known). It reads each line by the centre of its light,
+    fits the sides, and returns the corners unrounded: within 0.05 px of the truth at the
+    bench's two zooms, blurred and noisy.
+  - `panelmeasure.rectify` was rectified by PIL's `Image.transform`, which places a
+    magnified line by the fraction of its position: 0.08–0.20 px out at 1.3 times, more
+    than a pixel at 3.4 (Pillow 10.2). It resamples exactly now (`panelmeasure.warp`).
+  - `panelbench.gratings` took the tallest spectral bin for the period, and a line
+    train's harmonics are as tall as its fundamental: `across` at 8 and 16 px read 4.0 on
+    the render. The lowest strong peak of which the others are harmonics is taken.
+
+- `mics::SAMPLE_HZ` was twice the rate the board reads: 39,062 for 19,531. The
+  decimator keeps one of every two bits on the wire and makes a sample of every
+  64 kept bits, so the rate is the microphone's clock over the decimation. It
+  is now `Cic::samples_per_second`, which names its unit, and a host test counts
+  a second of the microphone's bits through the decimator to 19,531. The board
+  had been saying it: on 2026-12-22 `mics` printed "39062 samples a second
+  expected" over 19,501–19,531 read, in 1,668 lines. With the fix it prints
+  "19531 samples a second expected", and the example warns when the rate it
+  reads is more than a twentieth from the one it expects.
+- `examples/mics` built its Goertzel bins from that constant, so the bins it
+  printed as 250 Hz to 4 kHz answered 125 Hz to 2 kHz. They are 250 Hz to 8 kHz
+  now, thirty-two on two lines.
+
+- **Landscape on the NT35510 showed black: the panel answered its registers and drew
+  nothing.** The stream was timed with the header's "landscape" macros — the portrait's
+  porches exchanged, 420 pixel clocks of blanking to a line and 70 lines to a frame — and
+  the panel lights nothing so timed. The porches are the portrait's in both orientations,
+  for both panels, as the OTM8009A's header says of it; only the active area turns. And
+  with the panel's MADCTL turned (MV), its long axis is its columns: landscape asks for
+  CASET 0..799 and RASET 0..479, as ST's and Zephyr's drivers give it. On the board
+  (2026-12-25): the landscape cards whole, at 46.5 Hz. `examples/landscape_probe` and
+  `landscape_regs` are how it was found: eight interventions one register at a time.
+
+### Documentation
+
+- The package job's comment, in ci.yml, names both of the blockers it waits on:
+  `nt35510` 0.2.1 on crates.io, and `pdm-cic` 0.1.0 — a path dependency without a version
+  since #77. It named one.
+- `docs/microphones.md`: the microphone's noise floor through the chain, in silence,
+  over fifty-five seconds after its start-up — −93 dBFS a bin, −104 at the quietest, rising
+  to −80 at 8 kHz where the second band folds in; 12–24 dB under the bare CIC's from 250 Hz
+  to 2 kHz.
+- `docs/known-issues.md`: the flash accelerator's entry points at #78, the write-up for
+  the upstream report.
+- `docs/known-issues.md`: the DSI-reads account stood twice, the second copy
+  still telling the reader to wrap each read in a stop and a restart that
+  `DsiHostAdapter::read` has done by itself since #48. The second is gone; the
+  first says what RM0386 §18.9.4 asks of a read in video mode, and what it does
+  not say of a read with no time at all. Two entries that were only elsewhere
+  or nowhere: the tearing-effect input, wired and not read (`TESRC` is never
+  written); and the one board whose SB6 is open, which is why `MicClock::Timer`
+  exists and `MicClock::FromPin` has never run.
 
 ## [0.4.0] - 2026-12-23
 
@@ -53,6 +137,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The camera tools (`tools/panel-cam`), found by tests on inputs whose truth is known:
+  - `panelmeasure.frame_quad` had never read the panel's frame aright — left and top at
+    the line 10 px in, right and bottom some 40 px outside it (31 px at the corners on a
+    photograph whose corners were known). It reads each line by the centre of its light,
+    fits the sides, and returns the corners unrounded: within 0.05 px of the truth at the
+    bench's two zooms, blurred and noisy.
+  - `panelmeasure.rectify` was rectified by PIL's `Image.transform`, which places a
+    magnified line by the fraction of its position: 0.08–0.20 px out at 1.3 times, more
+    than a pixel at 3.4 (Pillow 10.2). It resamples exactly now (`panelmeasure.warp`).
+  - `panelbench.gratings` took the tallest spectral bin for the period, and a line
+    train's harmonics are as tall as its fundamental: `across` at 8 and 16 px read 4.0 on
+    the render. The lowest strong peak of which the others are harmonics is taken.
+
 - `mics::SAMPLE_HZ` was twice the rate the board reads: 39,062 for 19,531. The
   decimator keeps one of every two bits on the wire and makes a sample of every
   64 kept bits, so the rate is the microphone's clock over the decimation. It
@@ -65,6 +162,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `examples/mics` built its Goertzel bins from that constant, so the bins it
   printed as 250 Hz to 4 kHz answered 125 Hz to 2 kHz. They are 250 Hz to 8 kHz
   now, thirty-two on two lines.
+
+### Added
+
+- `tools/panel-cam/tests`: 26 tests of the camera tools without a camera — every measure
+  on its own render, and the geometry on photographs made from the renders at known
+  places. Run in CI by the `hil-screens` job after it writes the renders.
 
 ### Documentation
 

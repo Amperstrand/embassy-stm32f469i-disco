@@ -484,7 +484,7 @@ async fn main(_spawner: Spawner) {
             .init(core::ptr::addr_of_mut!(HEAP_MEMORY) as *mut u8, HEAP_SIZE);
     }
 
-    let p = embassy_stm32::init(config_180());
+    let p = embassy_stm32f469i_disco::init(config_180());
     let sdram = embassy_stm32f469i_disco::sdram_init!(p);
     let framebuffer = sdram.into_bytes();
     let mut display = DisplayCtrl::try_new(

@@ -42,7 +42,7 @@ async fn main(_spawner: Spawner) {
             .init(core::ptr::addr_of_mut!(HEAP_MEMORY) as *mut u8, HEAP_SIZE);
     }
 
-    let p = embassy_stm32::init(config_180());
+    let p = embassy_stm32f469i_disco::init(config_180());
     info!("display_hybrid: starting (portrait 480x800)");
 
     // ── SDRAM init (must be before moving peripherals out of p) ──

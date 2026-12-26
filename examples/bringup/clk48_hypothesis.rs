@@ -147,7 +147,7 @@ async fn main(_spawner: embassy_executor::Spawner) {
     // Embassy writes clk48sel to DCKCFGR (correct for F469)
     config.rcc.mux.clk48sel = mux::Clk48sel::PLLSAI1_Q;
 
-    let _p = embassy_stm32::init(config);
+    let _p = embassy_stm32f469i_disco::init(config);
 
     // ── DCKCFGR2 write depends on CONDITION ──────────────────────────
     let dckcfgr2_write = matches!(CONDITION, 'C' | 'D');

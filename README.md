@@ -40,7 +40,7 @@ probe-rs run --chip STM32F469NIHx --target thumbv7em-none-eabihf --example board
 use embassy_stm32f469i_disco::{Board, BoardHint};
 use embedded_graphics::pixelcolor::Rgb888;
 
-let p = embassy_stm32::init(embassy_stm32f469i_disco::config_180());
+let p = embassy_stm32f469i_disco::init(embassy_stm32f469i_disco::config_180());
 let mut board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
 
 // Access display framebuffer
@@ -58,6 +58,12 @@ board.leds.green.toggle();
 // Free pins after SDRAM bring-up (e.g. USART6 for a scanner)
 let _tx = board.sdram_remainders.usart6_tx;
 ```
+
+`init` is `embassy_stm32::init` with the BSP's clock presets behind it, and then the chip's
+flash accelerator — which `embassy_stm32::init` leaves off, so that every fetch from flash
+waits the full latency. Every example but `mics` — which shows that register — and every
+on-target test in this package start through it
+([docs/known-issues.md](docs/known-issues.md), "The Flash Accelerator Is Off After `init`").
 
 See `examples/board_display.rs` and `examples/board_touch.rs` for complete working examples.
 
@@ -161,7 +167,7 @@ USB and display can coexist at both 180 MHz and 168 MHz with the correct clock c
 
 ```rust
 // 180 MHz with USB + display + touch
-let p = embassy_stm32::init(embassy_stm32f469i_disco::config_180());
+let p = embassy_stm32f469i_disco::init(embassy_stm32f469i_disco::config_180());
 
 // Reset USB PHY for clean re-enumeration after st-flash
 embassy_stm32f469i_disco::reset_usb_phy();
@@ -212,7 +218,9 @@ See `examples/async_cdc_minimal.rs` for a complete USB CDC example.
 | `SDRAM_SIZE_BYTES` | const | 16_777_216 (16 MB) |
 | `mics::Microphones` | struct | The IMP34DT05 microphones over SPI3 ([docs/microphones.md](docs/microphones.md)) |
 | `mics::MicPins` / `mics::MicClock` | struct / enum | The microphone pin set; where TIM4's clock comes from |
-| `mics::Cic` | struct | The PDM decimator, re-exported from the `pdm-cic` workspace member |
+| `init` | function | `embassy_stm32::init` with the BSP's presets, then the flash accelerator on |
+| `flash::flash_accelerator_on` | function | Turns on the chip's flash accelerator, which `embassy_stm32::init` leaves off; returns `FLASH_ACR` as it then reads ([docs/microphones.md](docs/microphones.md), "What it costs") |
+| `mics::Cic` / `mics::Decimator` | struct | The PDM decimators, from the `pdm-cic` workspace member: the bare second-order CIC, and the chain `Microphones` reads through ([docs/microphones.md](docs/microphones.md), "The decimator") |
 
 ## Known Issues
 

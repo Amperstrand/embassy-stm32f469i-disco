@@ -47,7 +47,7 @@ use static_cell::StaticCell;
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
-    let p = embassy_stm32::init(Config::default());
+    let p = embassy_stm32f469i_disco::init(Config::default());
     
     // Create USB driver
     static EP_OUT_BUFFER: StaticCell<[u8; 256]> = StaticCell::new();

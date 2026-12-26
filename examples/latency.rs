@@ -30,7 +30,7 @@ const PERIOD: Duration = Duration::from_millis(250);
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
-    let p = embassy_stm32::init(config_180());
+    let p = embassy_stm32f469i_disco::init(config_180());
     let mut board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
     let mut on = false;
     loop {

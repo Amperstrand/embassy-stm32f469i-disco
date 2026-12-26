@@ -51,7 +51,7 @@ async fn main(_spawner: Spawner) {
             .init(core::ptr::addr_of_mut!(HEAP_MEMORY) as *mut u8, 64 * 1024);
     }
 
-    let p = embassy_stm32::init(config_168());
+    let p = embassy_stm32f469i_disco::init(config_168());
 
     embassy_stm32f469i_disco::reset_usb_phy();
 

@@ -61,7 +61,7 @@ For CI: use `--json` to get machine-readable output. `--skip usb` avoids the USB
 
 ## CI
 
-GitHub Actions runs on push/PR: the library in 6 feature combos (`--lib`; the examples are compiled by the clippy job, at `--all-features`), `cargo fmt`, `cargo clippy -D warnings` (library and every example, twice: all-features, then again with `bringup`), `cargo doc` with `-D warnings`, the host tests of `hil-screens` and `pdm-cic`, the library and the host crates built on the MSRV (1.94.0), `cargo-machete`, ruff over the bench's Python, and `cargo-deny` (advisories informational, bans/licenses/sources blocking). A second workflow, `changelog.yml`, enforces a CHANGELOG entry on every PR. `cargo package` is gated off (`if: false`) pending the publishes its comment in ci.yml names. Zero warnings required.
+GitHub Actions runs on push/PR: the library in 6 feature combos (`--lib`; the examples are compiled by the clippy job, at `--all-features`), `cargo fmt`, `cargo clippy -D warnings` (library and every example, twice: all-features, then again with `bringup`), `cargo doc` with `-D warnings`, the host tests of `hil-screens` and `pdm-cic`, the camera tools against the renders and against photographs made from them (`tools/panel-cam/tests`, once `hil-screens`' render example has written the cards), the FIR's design checked against its constant in the Rust (`pdm-cic/design/fir.py --check`), the library and the host crates built on the MSRV (1.94.0), `cargo-machete`, ruff over the bench's Python, and `cargo-deny` (advisories informational, bans/licenses/sources blocking). A second workflow, `changelog.yml`, enforces a CHANGELOG entry on every PR. `cargo package` is gated off (`if: false`) pending the publishes its comment in ci.yml names. Zero warnings required.
 
 ## Screens the tests show
 
@@ -170,7 +170,7 @@ Re-run it when the wave moves.
 
 ## Clock Configurations
 
-Use [`config_180()`], [`config_168()`], or [`config_usb_only()`] from `src/clock.rs` — do not manually configure PLL/PLLSAI.
+Use [`config_180()`], [`config_168()`], [`config_usb_only()`] or [`config_180_i2s()`] from `src/clock.rs` — do not manually configure PLL/PLLSAI — and start the chip through `embassy_stm32f469i_disco::init(config)`, which is `embassy_stm32::init` followed by the flash accelerator that embassy's `init` leaves off (`docs/known-issues.md`).
 
 | Config | Sysclk | 48MHz source | USB | RNG | Display | Used by |
 |--------|--------|-------------|-----|-----|---------|---------|
@@ -451,6 +451,35 @@ as `LcdController::Nt35510`, and the lines that told them apart were compiled
 out of the battery. The crate's `probe()` is another call from `panel_regs`'
 register reads — the same host, the same read loop — and this is the first run
 to show it answering since the loop was fixed in #67.
+
+### Test Date: 2026-12-24 — the battery on `main`, and once more with the flash accelerator on
+
+Nobody at the panel; two holds on `f469-specter-film`, each through `tools/hil/bench.py`,
+signed `#77~…` and `#78~…`, each released by the wrapper. First `main` at `091b951` (after
+#71, #75, #77 and #79), then the tree that starts every example and on-target test through
+`embassy_stm32f469i_disco::init` — embassy's `init`, then the flash accelerator that embassy's
+leaves off (#78). Reports `hil-results/report_20261224_052935.txt` and
+`hil-results/report_20261224_053410.txt`, the second taken from a worktree.
+
+| Phase | `main`, `091b951` | the accelerator on, `e9c2b22` |
+|---|---|---|
+| **Phase 1: embedded-test (`on_target`, probe-rs)** | PASS, 26/26 | PASS, 26/26 |
+| **Phase 2 (RTT)** `extensive_hw_test` | PASS | PASS |
+| **Phase 2 (RTT)** `hw_diag` | PASS, 39/39 | PASS, 39/39 |
+| **Phase 2 (RTT)** `board_blinky` | PASS | PASS |
+| **Phase 2 (RTT)** `test_visual_interactive` | SKIP — needs a person | SKIP — needs a person |
+| **Phase 2 (RTT)** `panel_regs` | PASS | PASS |
+| **Phase 3 (USB)** `async_cdc_minimal`, the echo check | PASS, 20/20 | PASS, 20/20 |
+| **Phase 3 (USB)** `test_usb_cdc_stress` | PASS, 600/600 | PASS, 600/600 |
+
+What the second run shows: with the accelerator on, the display, the touch, the panel's
+registers over DSI, the USB in both its examples and every embedded test read as they read
+without it. What it does not: how the panel *looks* with it (no camera, no person), and any
+timing read to the millisecond — the two runs' durations are the runner's, not a measure.
+
+The same day, on the microphone example, the accelerator was measured rather than only run:
+`FLASH_ACR` `0x00000005` after embassy's `init`; the decimator's reader busy 32 ms of 131
+without it and 20–22 with ([`docs/microphones.md`](docs/microphones.md), "What it costs").
 
 ### Test Date: 2026-03-26
 

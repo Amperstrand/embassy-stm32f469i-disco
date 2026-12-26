@@ -124,7 +124,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn sdram_write_read_pattern() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let sdram = embassy_stm32f469i_disco::sdram_init!(p);
         let ram = unsafe { slice::from_raw_parts_mut(sdram.base_address() as *mut u32, 1024) };
 
@@ -139,7 +139,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn sdram_checkerboard() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let _sdram = embassy_stm32f469i_disco::sdram_init!(p);
         let ram = sdram_scratch_words(65_536);
         for word in &mut ram[..] {
@@ -153,7 +153,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn sdram_march_c() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let _sdram = embassy_stm32f469i_disco::sdram_init!(p);
         let ram = sdram_scratch_words(65_536);
 
@@ -176,7 +176,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn sdram_end_of_ram() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let _sdram = embassy_stm32f469i_disco::sdram_init!(p);
 
         let tail_words = 16_384usize;
@@ -202,7 +202,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn sdram_byte_halfword() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let _sdram = embassy_stm32f469i_disco::sdram_init!(p);
 
         let bytes = sdram_scratch_bytes(0, 4096);
@@ -227,7 +227,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn display_init() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let _board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
 
         assert!(LTDC.gcr().read().ltdcen());
@@ -237,7 +237,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn display_color_fill() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let mut board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
 
         {
@@ -258,7 +258,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn touch_vendor_id() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let mut board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
 
         assert_eq!(board.touch.read_vendor_id().unwrap(), 0x11);
@@ -267,7 +267,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn touch_chip_model() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let mut board = Board::try_new(p, BoardHint::ForceNt35510).expect("board init");
 
         let model = board.touch.read_chip_model().unwrap();
@@ -279,7 +279,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn led_toggle() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
 
         let mut green = Output::new(p.PG6, Level::High, Speed::Low);
         let mut orange = Output::new(p.PD4, Level::High, Speed::Low);
@@ -305,14 +305,14 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn gpio_pa0_input() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let _button = Input::new(p.PA0, Pull::Down);
     }
 
     #[test]
     #[timeout(30)]
     async fn gpio_multi_port_output() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let mut pa = Output::new(p.PA0, Level::High, Speed::Low);
         let mut pg = Output::new(p.PG6, Level::High, Speed::Low);
         let mut pd = Output::new(p.PD4, Level::High, Speed::Low);
@@ -331,14 +331,14 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn timer_1ms() {
-        embassy_stm32::init(config_180());
+        embassy_stm32f469i_disco::init(config_180());
         Timer::after(Duration::from_millis(1)).await;
     }
 
     #[test]
     #[timeout(30)]
     async fn timer_100ms_accuracy() {
-        embassy_stm32::init(config_180());
+        embassy_stm32f469i_disco::init(config_180());
         let start = Instant::now();
         Timer::after(Duration::from_millis(100)).await;
         let elapsed = start.elapsed().as_millis();
@@ -348,7 +348,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn timer_ticker() {
-        embassy_stm32::init(config_180());
+        embassy_stm32f469i_disco::init(config_180());
         let mut ticker = embassy_time::Ticker::every(Duration::from_millis(100));
         let start = Instant::now();
         for _ in 0..5 {
@@ -363,7 +363,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn rng_not_zero() {
-        embassy_stm32::init(config_180());
+        embassy_stm32f469i_disco::init(config_180());
         stm32_metapac::RCC.ahb2enr().modify(|w| w.set_rngen(true));
         let rng = stm32_metapac::RNG;
         rng.cr().modify(|w| w.set_rngen(false));
@@ -380,7 +380,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn rng_uniqueness() {
-        embassy_stm32::init(config_180());
+        embassy_stm32f469i_disco::init(config_180());
         stm32_metapac::RCC.ahb2enr().modify(|w| w.set_rngen(true));
         let rng = stm32_metapac::RNG;
         rng.cr().modify(|w| w.set_rngen(false));
@@ -412,7 +412,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn rng_consecutive_differ() {
-        embassy_stm32::init(config_180());
+        embassy_stm32f469i_disco::init(config_180());
         stm32_metapac::RCC.ahb2enr().modify(|w| w.set_rngen(true));
         let rng = stm32_metapac::RNG;
         rng.cr().modify(|w| w.set_rngen(false));
@@ -432,7 +432,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn adc_temp_sensor() {
-        embassy_stm32::init(config_180());
+        embassy_stm32f469i_disco::init(config_180());
         stm32_metapac::RCC.apb2enr().modify(|w| w.set_adc1en(true));
         stm32_metapac::ADC123_COMMON
             .ccr()
@@ -466,7 +466,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn adc_vrefint() {
-        embassy_stm32::init(config_180());
+        embassy_stm32f469i_disco::init(config_180());
         stm32_metapac::RCC.apb2enr().modify(|w| w.set_adc1en(true));
         stm32_metapac::ADC123_COMMON
             .ccr()
@@ -502,7 +502,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn uart_init() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let uart = Uart::new_blocking(
             p.USART1,
             p.PA10,
@@ -515,7 +515,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn uart_tx_byte() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let mut tx = Uart::new_blocking(
             p.USART1,
             p.PA10,
@@ -529,7 +529,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn uart_tx_multi_byte() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let mut tx = Uart::new_blocking(
             p.USART1,
             p.PA10,
@@ -545,7 +545,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn dma_64b() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let _sdram = embassy_stm32f469i_disco::sdram_init!(p);
         stm32_metapac::RCC.ahb1enr().modify(|w| w.set_dma2en(true));
 
@@ -567,7 +567,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn dma_4096b() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let _sdram = embassy_stm32f469i_disco::sdram_init!(p);
         stm32_metapac::RCC.ahb1enr().modify(|w| w.set_dma2en(true));
 
@@ -589,7 +589,7 @@ mod tests {
     #[test]
     #[timeout(30)]
     async fn dma_repeated() {
-        let p = embassy_stm32::init(config_180());
+        let p = embassy_stm32f469i_disco::init(config_180());
         let _sdram = embassy_stm32f469i_disco::sdram_init!(p);
         stm32_metapac::RCC.ahb1enr().modify(|w| w.set_dma2en(true));
 
