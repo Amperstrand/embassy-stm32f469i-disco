@@ -71,7 +71,7 @@ async fn main(_spawner: Spawner) {
     .expect("display init in landscape");
     {
         let mut fb = display.fb();
-        let _ = fb.clear(Rgb888::WHITE);
+        fb.clear(Rgb888::WHITE);
     }
     hold!(display, "lp_init");
     let mut panel = Nt35510::new();

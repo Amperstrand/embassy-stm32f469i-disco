@@ -89,7 +89,7 @@ async fn main(_spawner: Spawner) {
     loop {
         {
             let mut fb = display.fb();
-            let _ = fb.clear(Rgb888::WHITE);
+            fb.clear(Rgb888::WHITE);
         }
         info!("HOLD landscape_regs_white");
         Timer::after(Duration::from_secs(30)).await;
