@@ -519,7 +519,7 @@ and [`docs/evidence/nt35510-qualification-2026-12-26.md`](docs/evidence/nt35510-
 | A stale screen; a torn one | the card before it; 8 of 8 photographs torn at each place, 38–382 rows split |
 | The good card, three holds | never found defective; its place σ 0.02–0.035 px over twenty photographs a hold |
 | Register reads, alone, spaced, back to back with a picture up | 1 of 1, 10 of 10, 120 of 120 answered; `0x0A` = `9c` every time; the window `0..479`, `0..799` |
-| The picture through the back-to-back reads | 11 photographs `same` as before: the tear of `nt35510`'s #15 not seen again |
+| The picture through the back-to-back reads | 11 photographs `same` as before: the tear of #15 (seen on 2026-12-25, 42 photographs, another build) not seen again on this one |
 | Sleep and wake | asleep and awake-unconfigured the panel dark; after, `same` as before |
 
 Not run: the defect cards repeated at one place (the false-alarm rate is from six good

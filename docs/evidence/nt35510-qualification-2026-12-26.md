@@ -4,7 +4,7 @@ The panel crate's hardware evidence, reproduced on the F469 on ai-legion-small w
 bench's phone: what the panel answers over its register reads, what it shows through them,
 and what it shows after sleep and wake. **Every read was answered and the picture held:
 1 of 1, 10 of 10, 120 of 120; after wake the picture is the one from before, photograph
-against photograph.** The tear that the `nt35510` repository's #15 photographed on 2026-12-25 was not seen again.
+against photograph.** The tear that #15 photographed on 2026-12-25 was not seen again — on this build, through this camera.
 
 The firmware is this branch, `panel-cam/optical-hil` with the gate's branch
 (`gate/nt35510-v0.2.2`) merged: the examples rebuilt at 18:26:56 UTC and flashed one after
@@ -63,8 +63,11 @@ The audit compares each photograph with the one before the reads, through the on
 | `sleep_wake` | after | `same` as before |
 
 - **The picture holds through back-to-back DCS reads.** On 2026-12-25, with another build,
-  the picture tore (the `nt35510` repository's #15); here eleven photographs during 120 reads and after them are the
-  one from before, blocks against blocks.
+  the picture tore (#15, 42 photographs through `conwrt-bench`'s `panel-camera.sh`, on a build made before its examples were committed and before the driver's porches changed); here eleven photographs during 120 reads and after them are the
+  one from before, blocks against blocks. The two runs differ in more than the day: the
+  build (this one is hashed before it runs, and carries `aea97e4`'s portrait porches) and
+  the camera (`conwrt-bench`'s, 42 photographs against 11). What made the tear, and what
+  took it away, is not known from photographs alone.
 - **Wake restores the picture.** Asleep and awake-unconfigured the panel shows nothing but
   the lamp's reflection; configured again, it is the picture from before sleep.
 
