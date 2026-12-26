@@ -287,6 +287,12 @@ serves one orientation and one place of the camera: a gate names its rig. `drift
 rigs of different orientations. The camera has no focus or exposure control; its automatic
 exposure clips the card's white from code 204, which `ready` says.
 
+A rig is looked at before its verdicts are quoted: `rectify` lays a photograph on the panel,
+and the card's markers at the corners and the fifteen cards whole in the frame say it is
+right. A rig solved from a card photographed at another place of the camera still lays two
+runs on each other, and they agree — through the one wrong mapping (2026-12-25: fifteen of
+fifteen `same`, and the rectified cards the glow round the panel and four LEDs).
+
 `panelaudit.py` is the verdict: `same` holds a photograph against a photograph that was right,
 `audit` a run against a run. A photograph is never held against the host's render: a render
 has no glare, no vignetting and none of the camera's tone. Before anything is judged the
@@ -313,9 +319,13 @@ engine as it was against the engine now:
 The last two rows are what a rig of the first kind cannot do, not what the panel did wrong:
 two such rigs differ by 0.45 per cent in scale over the panel's height (which the alignment
 corrects), and what is left are pieces along edges finer than half a pixel. A stale rig is
-for `calibrate` again. A rig from markers is several times closer; when both runs are
-photographed through one, these rows are expected to read as the first — not yet measured, the
-earlier run having no marker photographs. And a card that cannot be lined up on its own and was
+for `calibrate` again. A rig from markers is several times closer, and it is measured
+([`evidence/calibration-2026-12-26.md`](evidence/calibration-2026-12-26.md)): at one place
+of the camera a pass against the next reads 14 `same` and 1 `undecided`; across two places,
+each run through its own rig solved from the card, 11 `same`, 2 `undecided`, 2 `different` —
+a checker's block at the panel's edge and a flat blue card; and a rig from markers against
+one from the lit region, 14 `different`, whatever the photographs are. Two kinds of rig do
+not compare. And a card that cannot be lined up on its own and was
 rescaled by the camera comes back `moved` or `different`: of ninety photographs made on the
 host through a lens, every one moved but unscaled was judged right, and eighty-two of all
 (`tests/test_panelaudit.py`).
@@ -323,6 +333,10 @@ host through a lens, every one moved but unscaled was judged right, and eighty-t
 ## Not done
 
 - The fork's own runner on the reviewed crate (`nt35510`'s sample under this BSP).
+- What the two `different` cards differ by across two places of the camera (`checker8`,
+  `blue`), and the rest of the calibration report:
+  [`evidence/calibration-2026-12-26.md`](evidence/calibration-2026-12-26.md) says what is
+  measured and what is not.
 - Anything about the panel at its pixel pitch, or an absolute colour or luminance.
 
 ## When the camera returns
@@ -343,6 +357,11 @@ within the recorded noise: white unclipped at 143–152, the grey axis and the t
 monotonic, the eight bars in order, the outer one-pixel line seen; v10 at 7 px and v13 at
 6 px decoded and nothing at 5, 4 or 3; the stream's counts about 78 of 80 and 91 of 160
 swapped; the latency mean within a few milliseconds of 38.
+
+Status on 2026-12-26: not run as set here. The camera stands at 0.85 to 1.5 camera pixels
+for one of the panel's and clips its white, where this asks for 3.4 and 143–152; the fifteen
+cards of `panel_bench` were measured as far as that camera sees, on five runs
+([`evidence/calibration-2026-12-26.md`](evidence/calibration-2026-12-26.md)).
 
 Some readings will differ from that day for the tools' sake, and are not the panel's
 ([the tools, without a camera](#the-tools-without-a-camera)): the rig is to be the
@@ -381,7 +400,9 @@ line-fitting, `homography`, `rectify`, `highpass`. Each has a maintained equival
 gamma fit, the ramps' monotonicity, the primaries as ratios, the tear and PWM numbers —
 and keeps a golden set of rectified cards that later runs `absdiff` against. That is the
 regression harness in CI-ready form: a camera lane can hang off a self-hosted runner the
-day one exists, as embassy-rs does with boards.
+day one exists, as embassy-rs does with boards. Until then
+[`evidence/calibration-2026-12-26.md`](evidence/calibration-2026-12-26.md) is its first
+half, made by hand: the rigs and the audit on the board, and what is not measured.
 
 ### What this does not buy
 

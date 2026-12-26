@@ -58,7 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 67 more tests without a camera: 37 of the rig from markers, 28 of the verdict on
   photographs made through a lens (`tests/fakerig.py`), and 2 of the calibration's lit
   outline. The `hil-screens` job of CI runs all ninety-three after it writes the renders, by
-  pytest.
+  pytest.  `docs/evidence/calibration-2026-12-26.md` has the rigs and the audit measured on the
+  board, and what is not measured.
 
 ### Changed
 

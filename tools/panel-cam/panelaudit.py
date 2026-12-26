@@ -40,10 +40,10 @@ through the rig of its own run.
 The exposure is the camera's: the photographs are matched in gain and the ratio reported as
 `brightness`. The white balance is the camera's too, and it is not
 matched: between photographs taken a quarter of an hour apart a red card's channels came 0.44 to
-1.43 apart from themselves (2026-12-26, five passes of one run laid on each other through a rig
-solved from the card: a pass against the next but one, fifteen of fifteen `same`; the first
-against the last, eleven, two `undecided` and two `different` that name the camera). A card's two
-versions are photographed one after the other. The lens's shading and the bench light's glare move with the rig and are taken out
+1.43 apart from themselves (2026-12-26, five passes of one run laid on each other: a pass against
+the next but one, fifteen of fifteen `same`; the first against the last, eleven, two `undecided`
+and two `different` that name the camera). A card's two versions are photographed one after the
+other. The lens's shading and the bench light's glare move with the rig and are taken out
 of both photographs first, over the footprint the two share. What is judged is what the panel
 drew, at half the panel's size, blurred by three pixels and high-passed: coarser than the wander
 of a rig, finer than anything a screen puts on it. What is left is compared against a threshold
@@ -59,7 +59,13 @@ edges agree with the golden's less than one half, however it is moved, is anothe
 What it cannot do: a card that cannot be lined up on its own and was rescaled by the camera —
 a checkerboard two per cent larger is a checkerboard — comes back `moved` or `different`, and
 is for the run to place. Of ninety photographs made on the host, every one moved but unscaled
-was judged right, and eighty-two of all (2026-12-26; `tests/test_panelaudit.py`).
+was judged right, and eighty-two of all (2026-12-26; `tests/test_panelaudit.py`). Two runs at
+two places of the camera compare through two rigs of a kind and no other way: each through
+its own rig solved from the card, 11 `same`, 2 `undecided`, 2 `different` on the same two
+cards; a rig solved from the card against one from the lit region, 14 `different` (2026-12-26;
+`docs/evidence/calibration-2026-12-26.md`). And a rig is looked at — its rectified cards
+beside the photograph — before its verdicts are quoted: one solved from a card photographed
+at another place of the camera still lays two runs on each other, and they agree.
 
 A photograph is held against a photograph. Not against the host's render of a card: a render has
 no glare, no vignetting and none of the camera's tone, and on a periodic card the two cannot be
