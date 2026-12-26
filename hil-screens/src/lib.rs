@@ -46,7 +46,9 @@ use u8g2_fonts::{
 #[cfg(feature = "std")]
 extern crate std;
 
+pub mod aruco_bits;
 pub mod bench;
+pub mod calib;
 pub mod qr;
 pub mod suite;
 
@@ -547,22 +549,34 @@ pub mod sink {
     #[derive(Debug, Clone)]
     pub struct PanelSink {
         pixels: std::vec::Vec<Rgb888>,
+        width: u32,
     }
 
     impl PanelSink {
-        /// A panel filled with black.
+        /// The panel filled with black: 480 wide, 800 tall.
         pub fn new() -> Self {
+            Self::sized(WIDTH as u32, HEIGHT as u32)
+        }
+
+        /// A drawing target of any size filled with black, for a screen drawn
+        /// with the panel in its other orientation (800 wide, 480 tall).
+        pub fn sized(width: u32, height: u32) -> Self {
             Self {
-                pixels: std::vec::from_elem(colors::BLACK, (WIDTH * HEIGHT) as usize),
+                width,
+                pixels: std::vec::from_elem(colors::BLACK, (width * height) as usize),
             }
+        }
+
+        fn height(&self) -> u32 {
+            (self.pixels.len() / self.width as usize) as u32
         }
 
         /// The colour at a pixel, if it is on the panel.
         pub fn get(&self, x: i32, y: i32) -> Option<Rgb888> {
-            if x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT {
+            if x < 0 || y < 0 || (x as u32) >= self.width || (y as u32) >= self.height() {
                 return None;
             }
-            self.pixels[(y * WIDTH + x) as usize].into()
+            self.pixels[(y * self.width as i32 + x) as usize].into()
         }
 
         /// Writes the panel as a binary PPM (P6), which every image viewer
@@ -570,7 +584,7 @@ pub mod sink {
         pub fn to_ppm(&self, path: &std::path::Path) -> std::io::Result<()> {
             use std::io::Write;
             let mut f = std::io::BufWriter::new(std::fs::File::create(path)?);
-            write!(f, "P6\n{} {}\n255\n", WIDTH, HEIGHT)?;
+            write!(f, "P6\n{} {}\n255\n", self.width, self.height())?;
             for c in &self.pixels {
                 f.write_all(&[c.r(), c.g(), c.b()])?;
             }
@@ -586,7 +600,7 @@ pub mod sink {
 
     impl OriginDimensions for PanelSink {
         fn size(&self) -> Size {
-            Size::new(WIDTH as u32, HEIGHT as u32)
+            Size::new(self.width, self.height())
         }
     }
 
@@ -600,10 +614,12 @@ pub mod sink {
         {
             for Pixel(Point { x, y }, c) in pixels {
                 assert!(
-                    x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT,
-                    "a pixel at ({x}, {y}) is outside the {WIDTH}x{HEIGHT} panel"
+                    x >= 0 && y >= 0 && (x as u32) < self.width && (y as u32) < self.height(),
+                    "a pixel at ({x}, {y}) is outside the {}x{} panel",
+                    self.width,
+                    self.height()
                 );
-                self.pixels[(y * WIDTH + x) as usize] = c;
+                self.pixels[(y * self.width as i32 + x) as usize] = c;
             }
             Ok(())
         }
