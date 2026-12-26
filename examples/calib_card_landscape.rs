@@ -38,7 +38,8 @@ async fn main(_spawner: Spawner) {
 
     // The card changes with the run: a photograph of an earlier run shows
     // another number in the middle marker.
-    for run in 0u8.. {
+    let mut run: u8 = 0;
+    loop {
         {
             let mut fb = display.fb();
             hil_screens::calib::calibration_card(&mut fb, run);
@@ -46,5 +47,6 @@ async fn main(_spawner: Spawner) {
         info!("CALIBRUN {=u8}", run);
         info!("HOLD calib_{=u8}", run);
         Timer::after(Duration::from_secs(30)).await;
+        run = run.wrapping_add(1);
     }
 }

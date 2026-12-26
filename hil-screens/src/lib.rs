@@ -563,7 +563,7 @@ pub mod sink {
         pub fn sized(width: u32, height: u32) -> Self {
             Self {
                 width,
-                pixels: std::vec::from_elem(colors::BLACK, (width * height) as usize),
+                pixels: std::vec![colors::BLACK; (width * height) as usize],
             }
         }
 
