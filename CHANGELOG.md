@@ -154,7 +154,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the reads had ended (6.3 s of reads, the first photograph 8 s in). A recording of the
   same ELF shows eight tears, one to a round, 0.29–0.34 s each, exactly the time of the
   round's fifteen reads; whole before, between the rounds and after. `aea97e4`'s porches
-  neither made it nor took it away.
+  neither made it nor took it away. The same evening's second recording: one read, and ten
+  a second apart (`read_one`, `read_spaced`), tear no frame at all at 27 frames a second —
+  the tear is a burst's, not a read's.
 - The package job's comment, in ci.yml, names both of the blockers it waits on:
   `nt35510` 0.2.1 on crates.io, and `pdm-cic` 0.1.0 — a path dependency without a version
   since #77. It named one.

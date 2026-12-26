@@ -214,5 +214,34 @@
    "frames": 8,
    "lowest_agreement": 0.966
   }
- ]
+ ],
+ "one_and_spaced": {
+  "what": "read_one and read_spaced, recorded in one more recording (1,563 frames, 20:58-20:59 UTC), every read's line on the host's clock",
+  "rule": "a frame is torn when its coarse agreement with the card before the reads is under 0.90",
+  "read_one": {
+   "elf": "f3cfc07438d7d8140879d9f7ec38cc7aaeafd05d34251c9a530fb3fb399977c0",
+   "reads": 1,
+   "frames_judged": 121,
+   "torn_frames": 0,
+   "lowest_agreement": 0.929
+  },
+  "read_spaced": {
+   "elf": "cf1edbbdaef77c658cb66a95920cc887016ebc802ef92ac8178bc4a0fbb7aa06",
+   "reads": 10,
+   "reads_s_apart": [
+    1.021,
+    1.02,
+    1.019,
+    1.02,
+    1.021,
+    1.124,
+    1.023,
+    1.025,
+    1.022
+   ],
+   "frames_judged": 351,
+   "torn_frames": 0,
+   "lowest_agreement": 1.0
+  }
+ }
 }
