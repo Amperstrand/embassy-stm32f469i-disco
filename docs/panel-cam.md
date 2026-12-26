@@ -266,6 +266,60 @@ the layer shows again.
   in most photographs).
 - **Not proven here:** that a card looks right to an eye. The camera measures.
 
+## The rig, and the verdict
+
+A rig says where the panel is in a photograph. There are two kinds. `camcalib.py` finds the
+panel's lit rectangle — from the white card against the black one, so that a light's
+reflection or a harness in front of the glass is left out — and writes which of the panel's
+pixels the camera can see beside it, as a mask; good to half a pixel. `panelrig.py` reads the
+calibration card's markers (`hil-screens/src/calib.rs`; `examples/calib_card` and
+`examples/calib_card_landscape`) and solves the photograph-to-panel homography from them with
+OpenCV's `ArucoDetector` and `findHomography`:
+
+    python3 panelrig.py calibrate PHOTO.jpg --run N --out RIG.json
+    python3 panelrig.py ready    PHOTO.jpg --rig RIG.json --run N
+    python3 panelrig.py drift    RIG-A.json RIG-B.json      # two rigs of one orientation
+
+On the bench (2026-12-25 and 26) twelve photographs of three runs solved in both
+orientations, the corners a third of a pixel out at worst; from photograph to photograph of
+one run the camera did not move (phase correlation, 0.02 to 0.15 of a pixel). So one rig
+serves one orientation and one place of the camera: a gate names its rig. `drift` refuses two
+rigs of different orientations. The camera has no focus or exposure control; its automatic
+exposure clips the card's white from code 204, which `ready` says.
+
+`panelaudit.py` is the verdict: `same` holds a photograph against a photograph that was right,
+`audit` a run against a run. A photograph is never held against the host's render: a render
+has no glare, no vignetting and none of the camera's tone. Before anything is judged the
+second photograph is found on the first with OpenCV's ECC (`findTransformECC`, as a bare
+shift and as an affine, up a pyramid and once at the panel's own size, from the starts that
+phase correlation and template matching propose). Of the places, with the rig as it is among
+them, the one is kept where the least differs, and `free` names the ways along which a card
+cannot show a move: bars down their length, a staircase along its steps. What differs is
+measured against a fifth of the picture's contrast, in true pixels: a piece over 0.6 per cent
+of the panel is `different`, less is `undecided`, for a person with `--diff`.
+
+On the bench's photographs of 2026-12-25 (two firmware versions' runs, 35 cards each), the
+engine as it was against the engine now:
+
+| photographs | as it was | now |
+|---|---|---|
+| the same firmware, one rig | 8 `different` | 33 `same`, 2 `undecided`, none `different` |
+| the rig from the lit region alone | 17 `different` | 34 `same`, 1 `undecided` |
+| other cards in place of the right ones | fails | fails: 6 `different`, 1 `moved` |
+| black where a picture was drawn | fails | fails |
+| a rig stale by 35 pixels, one rig | 30 `different` | 16 `different`, 12 `undecided`, 7 `same` |
+| the camera 35 pixels away, each run through its own rig | 21 `different` | 9 `different`, 11 `undecided`, 15 `same` |
+
+The last two rows are what a rig of the first kind cannot do, not what the panel did wrong:
+two such rigs differ by 0.45 per cent in scale over the panel's height (which the alignment
+corrects), and what is left are pieces along edges finer than half a pixel. A stale rig is
+for `calibrate` again. A rig from markers is several times closer; when both runs are
+photographed through one, these rows are expected to read as the first — not yet measured, the
+earlier run having no marker photographs. And a card that cannot be lined up on its own and was
+rescaled by the camera comes back `moved` or `different`: of ninety photographs made on the
+host through a lens, every one moved but unscaled was judged right, and eighty-two of all
+(`tests/test_panelaudit.py`).
+
 ## Not done
 
 - The fork's own runner on the reviewed crate (`nt35510`'s sample under this BSP).
