@@ -219,6 +219,28 @@ jobs:
       - name: ruff check
         run: ruff check tools/panel-cam tools/hil tests
 
+  panel-cam:
+    # The bench's tools on photographs no camera took (`tools/panel-cam/tests/fakerig.py`).
+    # The cards are rendered on the host first, as the tests' docstrings say to.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: What the tools need
+        run: pip install pytest opencv-python-headless numpy scikit-image pillow
+
+      - name: The cards, rendered on the host
+        run: cargo run -p hil-screens --features std --example render
+
+      - name: pytest
+        run: python -m pytest tools/panel-cam/tests -q
+
   deny:
     # cargo-deny: the split is the cargo-deny-action README's own
     # recommendation, so a newly published advisory does not suddenly block
