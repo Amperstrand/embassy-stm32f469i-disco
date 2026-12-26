@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `tools/panel-cam/opticalhil.py`: the optical HIL run as one set of commands — `doctor`,
+  `calibrate`, `check` (may a photograph be judged; a run's sharpest raises the bar),
+  `expose`, `repeat` (the unchanged card's noise, 3σ floors and the card's place to a
+  hundredth of a pixel), `compare`, `three`, `defects` (one line a card, each defect by its
+  own measure and the noise floor), `report`. With it the defect cards were run on the
+  board at two places of the camera: 36 of 36 verdicts as the cards say, a one-pixel
+  shift at 1.01–1.04 px against a 0.07–0.10 px floor, a tear as rows split between dark
+  and light (`docs/evidence/defect-cards-2026-12-26.md`).
+- `tools/panel-cam/benchrun.py`: `follow --many CARD=N` (many photographs of one hold),
+  `fresh=0` asked for as long as the camera has not refreshed the frame, and after a
+  change of zoom a wait until the picture's mean colour stands still — the camera's white
+  balance moved for a minute and more after one (2026-12-26), and its settings do not say
+  so. `index.html` reports that mean colour with every frame; `capcheck.py` judges
+  sharpness against the card's own blur and takes a flat or two-tone picture past the
+  rules its content explains. `tests/test_benchrun.py`, `tests/test_opticalhil.py`.
 - `init(config)`: `embassy_stm32::init` with the BSP's clock presets, then the chip's
   flash accelerator, which embassy's `init` leaves off.
 - `pdm_cic::Decimator`: the microphone's path from the wire to samples, beside the bare
@@ -123,6 +138,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- `docs/evidence/defect-cards-2026-12-26.md`: the camera bench's sensitivity test on the
+  board, eighteen cards at two places of the camera, the tables and the noise they are
+  judged by.
+- `docs/evidence/nt35510-qualification-2026-12-26.md`: the panel crate's qualification
+  cards reproduced with the camera — 1, 10 and 120 register reads answered, the address
+  window the whole panel, the picture the same through the back-to-back reads in eleven
+  photographs, and the one before sleep after wake.
 - The package job's comment, in ci.yml, names both of the blockers it waits on:
   `nt35510` 0.2.1 on crates.io, and `pdm-cic` 0.1.0 — a path dependency without a version
   since #77. It named one.

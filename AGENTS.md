@@ -501,6 +501,31 @@ Not run: the regression re-run as the camera note sets it (`panel_bench_565`, `d
 `qr_static`, `qr_stream`, `latency`) — the camera stands at 0.85 to 1.5 camera pixels for
 one of the panel's; gamma, the primaries as ratios, tear as a number, PWM.
 
+### Test Date: 2026-12-26, later — the defect cards, and the panel's qualification cards
+
+Nobody at the panel; the same seat under the session that followed. Firmware from this
+branch with the gate's branch merged: `defect_cards` (SHA-256 `a17e5daf…`), and the
+examples `panel_regs`, `read_one`, `read_spaced`, `read_with_picture`, `sleep_wake` and
+`landscape_cards`, rebuilt and flashed one after the other. The camera at zoom 1.0 and
+1.2, exposure compensation −1.5, a rig from the good card's markers at each. The records
+are [`docs/evidence/defect-cards-2026-12-26.md`](docs/evidence/defect-cards-2026-12-26.md)
+and [`docs/evidence/nt35510-qualification-2026-12-26.md`](docs/evidence/nt35510-qualification-2026-12-26.md).
+
+| What | Seen |
+|---|---|
+| The defect cards, eighteen, at two places of the camera | 36 of 36 verdicts as the cards say |
+| A card one, two, five pixels to the right | 1.01–1.04, 1.96–1.98, 4.96–4.97 px; the floor 0.07–0.10 px |
+| A line of blue on the first row; a row and a column that never light | 11–15 levels bluer; 0.7–2.6 % darker |
+| A stale screen; a torn one | the card before it; 8 of 8 photographs torn at each place, 38–382 rows split |
+| The good card, three holds | never found defective; its place σ 0.02–0.035 px over twenty photographs a hold |
+| Register reads, alone, spaced, back to back with a picture up | 1 of 1, 10 of 10, 120 of 120 answered; `0x0A` = `9c` every time; the window `0..479`, `0..799` |
+| The picture through the back-to-back reads | 11 photographs `same` as before: the tear of `nt35510`'s #15 not seen again |
+| Sleep and wake | asleep and awake-unconfigured the panel dark; after, `same` as before |
+
+Not run: the defect cards repeated at one place (the false-alarm rate is from six good
+photographs); the landscape cards against a render of their own (there is none); anything
+at the panel's pixel pitch beyond *that a one-pixel defect is there*.
+
 ### Test Date: 2026-03-26
 
 Testing performed by the **micronuts** firmware (Amperstrand/micronuts), which depends on this BSP for display, SDRAM, and touch initialization. The BSP's own test suite is built but not yet run independently on hardware.

@@ -1,0 +1,540 @@
+{
+ "run": "/tmp/opencode/ohil/run2/passA",
+ "rig": "rig-A.json",
+ "noise_floor": {
+  "top_blue": 5.6349,
+  "row_240": 0.0015,
+  "col_400": 0.0084,
+  "text_band": 2.0646,
+  "shift_px": 0.104
+ },
+ "table": [
+  {
+   "defect": "good",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "same"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.939
+   ],
+   "should_detect": false,
+   "verdict": "NOT DETECTED",
+   "as_expected": true,
+   "finding": "against the good card: same",
+   "measure": {
+    "top_blue": -31.709,
+    "row_240": 1.0,
+    "col_400": 0.92,
+    "text_band": 0.0,
+    "shift_px": [
+     -0.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "defect": "shift1",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "same"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.939
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "content 1.04 px right of the good card, drawn 1 px; floor 0.10 px",
+   "measure": {
+    "top_blue": -32.029,
+    "row_240": 1.0,
+    "col_400": 0.925,
+    "text_band": 12.313,
+    "shift_px": [
+     1.04,
+     -0.01
+    ]
+   }
+  },
+  {
+   "defect": "shift2",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "same"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.94
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "content 1.98 px right of the good card, drawn 2 px; floor 0.10 px",
+   "measure": {
+    "top_blue": -27.262,
+    "row_240": 1.0,
+    "col_400": 0.954,
+    "text_band": 21.972,
+    "shift_px": [
+     1.98,
+     -0.11
+    ]
+   }
+  },
+  {
+   "defect": "shift5",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "same"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.941
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "content 4.97 px right of the good card, drawn 5 px; floor 0.10 px",
+   "measure": {
+    "top_blue": -32.356,
+    "row_240": 0.999,
+    "col_400": 1.056,
+    "text_band": 42.983,
+    "shift_px": [
+     4.97,
+     -0.08
+    ]
+   }
+  },
+  {
+   "defect": "blueline",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "same"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.938
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "the first three rows 15.3 levels bluer than the good card's; floor 10.0",
+   "measure": {
+    "top_blue": -16.377,
+    "row_240": 1.0,
+    "col_400": 0.925,
+    "text_band": 4.523,
+    "shift_px": [
+     0.05,
+     -0.09
+    ]
+   }
+  },
+  {
+   "defect": "missingrc",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "same"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.938
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "row 240 darker by 2.3%, column 400 by 0.9%; floors 1.0% and 1.0%",
+   "measure": {
+    "top_blue": -29.293,
+    "row_240": 0.977,
+    "col_400": 0.911,
+    "text_band": 4.246,
+    "shift_px": [
+     0.03,
+     -0.09
+    ]
+   }
+  },
+  {
+   "defect": "cliptext",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "different"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.937
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "where the text is, 55.4 levels from the good card; floor 3.0",
+   "measure": {
+    "top_blue": -31.575,
+    "row_240": 0.999,
+    "col_400": 0.921,
+    "text_band": 55.407,
+    "shift_px": [
+     -0.04,
+     -0.18
+    ]
+   }
+  },
+  {
+   "defect": "colours",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "different"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.968
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "against the good card: different; nothing lines up with the golden, however it is moved (agreement -0.17): another picture",
+   "measure": {
+    "top_blue": 4.872,
+    "row_240": 0.997,
+    "col_400": 0.998,
+    "text_band": 72.032,
+    "shift_px": null
+   }
+  },
+  {
+   "defect": "mirror",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "different"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.934
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "against the good card: different; 10 blocks differ, 41.5% of the panel; the largest 324 by 322 at x 80, y 188",
+   "measure": {
+    "top_blue": -29.28,
+    "row_240": 0.999,
+    "col_400": 0.924,
+    "text_band": 45.049,
+    "shift_px": [
+     0.82,
+     0.01
+    ]
+   }
+  },
+  {
+   "defect": "rot180",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "different"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.936
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "against the good card: different; 2 blocks differ, 63.1% of the panel; the largest 476 by 782 at x 2, y 12",
+   "measure": {
+    "top_blue": -22.865,
+    "row_240": 1.0,
+    "col_400": 0.938,
+    "text_band": 61.525,
+    "shift_px": [
+     -0.01,
+     0.08
+    ]
+   }
+  },
+  {
+   "defect": "aspect",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "different"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.939
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "against the good card: different; 2 blocks differ, 70.0% of the panel; the largest 468 by 788 at x 10, y 6",
+   "measure": {
+    "top_blue": -15.252,
+    "row_240": 0.997,
+    "col_400": 0.943,
+    "text_band": 61.214,
+    "shift_px": [
+     -11.11,
+     -0.21
+    ]
+   }
+  },
+  {
+   "defect": "blank",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "different"
+   ],
+   "as_drawn": [
+    "different"
+   ],
+   "agreement": [],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "against the good card: different; 3 blocks differ, 49.0% of the panel; the largest 450 by 764 at x 28, y 4",
+   "measure": {
+    "top_blue": -24.938,
+    "row_240": 0.997,
+    "col_400": 0.995,
+    "text_band": 87.556,
+    "shift_px": [
+     -40.73,
+     14.7
+    ]
+   }
+  },
+  {
+   "defect": "good2",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "same"
+   ],
+   "as_drawn": [
+    "None"
+   ],
+   "agreement": [],
+   "should_detect": false,
+   "verdict": "NOT DETECTED",
+   "as_expected": true,
+   "finding": "against the good card: same",
+   "measure": {
+    "top_blue": -29.107,
+    "row_240": 0.999,
+    "col_400": 0.925,
+    "text_band": 4.591,
+    "shift_px": [
+     0.04,
+     -0.05
+    ]
+   }
+  },
+  {
+   "defect": "stale",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "same"
+   ],
+   "as_drawn": [
+    "None"
+   ],
+   "agreement": [],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "as the card before: same",
+   "measure": {
+    "top_blue": -32.536,
+    "row_240": 1.0,
+    "col_400": 0.927,
+    "text_band": 3.241,
+    "shift_px": [
+     0.05,
+     -0.07
+    ]
+   }
+  },
+  {
+   "defect": "qrgood",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "different"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.948
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "decodes ['OPTICAL-HIL:defect-cards:qr-good:0123456789']",
+   "measure": {
+    "top_blue": -21.504,
+    "row_240": 0.954,
+    "col_400": 0.905,
+    "text_band": 74.794,
+    "shift_px": [
+     81.91,
+     -52.03
+    ]
+   }
+  },
+  {
+   "defect": "qrcorrupt",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "different"
+   ],
+   "as_drawn": [
+    "same"
+   ],
+   "agreement": [
+    0.95
+   ],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "decodes nothing",
+   "measure": {
+    "top_blue": -22.614,
+    "row_240": 0.958,
+    "col_400": 0.878,
+    "text_band": 76.485,
+    "shift_px": [
+     81.87,
+     -52.02
+    ]
+   }
+  },
+  {
+   "defect": "tearing",
+   "n": 8,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "different"
+   ],
+   "as_drawn": [
+    "None"
+   ],
+   "agreement": [],
+   "should_detect": true,
+   "verdict": "DETECTED",
+   "as_expected": true,
+   "finding": "8 of 8 photographs torn",
+   "measure": {
+    "top_blue": 32.107,
+    "row_240": 0.976,
+    "col_400": 1.0,
+    "text_band": 61.709,
+    "shift_px": null,
+    "rows_split": 79
+   }
+  },
+  {
+   "defect": "good3",
+   "n": 1,
+   "fit": true,
+   "refused": [],
+   "photographs_agree": true,
+   "audit": [
+    "same"
+   ],
+   "as_drawn": [
+    "None"
+   ],
+   "agreement": [],
+   "should_detect": false,
+   "verdict": "NOT DETECTED",
+   "as_expected": true,
+   "finding": "against the good card: same",
+   "measure": {
+    "top_blue": -32.205,
+    "row_240": 0.999,
+    "col_400": 0.926,
+    "text_band": 3.493,
+    "shift_px": [
+     0.09,
+     -0.06
+    ]
+   }
+  }
+ ],
+ "rows": null,
+ "camera": "zoom 1.0, exposure compensation -1.5"
+}

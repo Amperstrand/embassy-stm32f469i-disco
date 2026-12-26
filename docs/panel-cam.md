@@ -29,8 +29,13 @@ on 2026-12-21; the measures below are from that day's runs.
 | `tools/panel-cam/qr-check.py`, `qr-rate.py`, `qr-tearing.py`, `qr-crop.py` | host | QR codes: from photographs, from the page's decodes, from a recording frame by frame; and where to crop |
 | `tools/panel-cam/qr-matrices.py` | host | the QR codes the examples show, as module bits |
 | `tools/panel-cam/bench/` | the bench host | `env.sh` (where things are), `cam-session.sh` (one signed hold: the page up, the torch off, then a command), `cam-follow.sh` (flash a firmware that says `HOLD <name>` and photograph each hold), `bench-run.sh` (calibrate, the DSI patterns, the cards in both formats, the report), `phase2-run.sh` (LEDs, DSI patterns, static QR), `qr-session.sh` + `qr-stream-run.sh` (calibrate, the stream decoded and recorded, both reports), `qr-diag.sh` (what the video sees of a held code, the recorder), `latency-run.sh` (the latency firmware recorded at zoom 1) |
+| `tools/panel-cam/panelrig.py`, `panelaudit.py` | host | the rig from the calibration card's markers (`calibrate`, `ready`, `drift`, `rectify`); the verdict, photograph against photograph (`same`, `audit`) — [the rig, and the verdict](#the-rig-and-the-verdict) |
+| `tools/panel-cam/benchrun.py`, `capcheck.py`, `server.py` | host; the bench | one session from the host's side: `follow` (flash, photograph each `HOLD`, as many of one card as asked), `burst`, `expose`, `last`; and whether a photograph may be judged at all (`check`: the frame's account, the camera against the rig, the panel's edges, its sharpness and exposure) |
+| `tools/panel-cam/opticalhil.py` | host | a run as data: `doctor`, `calibrate`, `check`, `expose`, `repeat`, `compare`, `three`, `defects`, `report` — [the defect cards](#the-defect-cards-and-what-the-camera-saw) |
 | `tools/panel-cam/tests/` | host; CI | the tools against their inputs' known truth: the renders, and photographs made from them ([below](#the-tools-without-a-camera)) |
 | `hil-screens::bench` | firmware (host-testable) | the measuring cards |
+| `hil-screens::defects`, `examples/defect_cards.rs` | firmware (host-testable) | the card with each defect drawn on purpose, and the example that holds them |
+| `examples/sleep_wake.rs`, `landscape_cards.rs`, `read_one.rs`, `read_spaced.rs`, `read_with_picture.rs`, `panel_regs.rs` | firmware | the panel crate's qualification cards: sleep and wake, two cards in landscape, register reads alone, spaced, and back to back with a picture up |
 | `examples/white_card.rs`, `panel_bench.rs`, `panel_bench_565.rs`, `dsi_pattern.rs`, `qr_static.rs`, `qr_stream.rs`, `led_probe.rs`, `latency.rs` | firmware | what the camera looks at |
 
 A session runs under the bench lock and a signed hold, as `AGENTS.md` and
@@ -59,7 +64,13 @@ camera (`tools/panel-cam/tests`, in CI's `hil-screens` job):
   card was put, and the tilt is taken out again (`rectify`) and the rulers read.
 
     cargo run -p hil-screens --features std --example render
-    python -m unittest discover -s tools/panel-cam/tests
+    python -m pytest tools/panel-cam/tests -q
+
+`opticalhil.py` is checked the same way: a pass made of photographs of the renders — the good
+card, a card one pixel to the right, a blank one, the good card announced as another, a
+stale one, torn frames — goes through `repeat` and `defects` and comes out as the bench's did
+(`tests/test_opticalhil.py`); `benchrun.py` runs against a page and a camera that are
+functions of the test (`tests/test_benchrun.py`).
 
 Run for the first time on 2026-12-22, they found three things, none of which a day of
 photographs had shown:
@@ -330,6 +341,53 @@ rescaled by the camera comes back `moved` or `different`: of ninety photographs 
 host through a lens, every one moved but unscaled was judged right, and eighty-two of all
 (`tests/test_panelaudit.py`).
 
+## The defect cards, and what the camera saw
+
+`hil-screens::defects` draws the calibration card with a line of text under it, and the
+defects a firmware or a panel can put into it, each through the same drawing: shifted by one,
+two and five pixels; a line of blue on the panel's first row; a row and a column that never
+light; text cut off; foreground and background exchanged; mirrored; turned by half a circle;
+squeezed into the left half; blank. Three are the example's to make, not a change of pixels: a
+stale screen (the host is told the next card came, and nothing is drawn), a torn one (both
+halves drawn over each other in place, without waiting for the scan), and a QR code made wrong.
+`examples/defect_cards` holds each for twelve seconds and names it over RTT.
+
+The host photographs each hold and `opticalhil.py` judges, in this order:
+
+- **`check`**: may the photograph be judged? The page's account of the frame (its age, whether
+  the camera delivered a new one), the camera's settings against the rig's, and the panel's
+  four edges, sharpness and exposure (`capcheck.py`). A run's sharpest photograph raises the
+  bar for the rest; a card that is its own render's picture, or two flat halves, is judged
+  past the rules of sharpness and lit edges that its content explains.
+- **`repeat`**: the noise. Twenty photographs of the unchanged card in each of its three
+  holds, 0.2 s apart; every measure's floor is 3σ over them, and the card's place is known to
+  a few hundredths of a pixel. A burst that straddles a change of cards is worth nothing —
+  name the one card (`--pattern`).
+- **`defects`**: one line a card. A shift is the audit's alignment of the card against the
+  first good photograph; the blue line is the first three rows' blue over their red and green;
+  the missing row and column are a line's dip among its neighbours; the stale card is the
+  card before it, photograph against photograph; the QR codes are decoded; a tear is rows
+  split between dark and light, where a whole frame has the one line where the halves meet.
+  Every other card is the audit's verdict against the good card and whether the photograph
+  is its own render's picture (a coarse agreement of 6×6 cells, 0.8 and over). All of a
+  card's photographs must agree, or it is `INCONCLUSIVE`; a card that tears needs but one
+  torn frame.
+- **`compare`**, **`three`**, **`expose`**, **`report`**: two photographs; the three ways of
+  a golden, a candidate and a render; exposure steps; and one Markdown page of a run's JSON.
+
+On the board (2026-12-26, two places of the camera, fifty photographs), all thirty-six
+verdicts are as the cards say, with a one-pixel shift at 1.01–1.04 px against a floor of
+0.07–0.10: [`evidence/defect-cards-2026-12-26.md`](evidence/defect-cards-2026-12-26.md). The
+panel crate's own cards — register reads alone, spaced and back to back with a picture up,
+sleep and wake — ran the same way in
+[`evidence/nt35510-qualification-2026-12-26.md`](evidence/nt35510-qualification-2026-12-26.md):
+120 of 120 reads answered and the picture the same in eleven photographs through them.
+
+What the camera sees of a defect is a statistic of a line or a block, not a resolved pixel:
+at zoom 1.0 one of the panel's pixels is 0.86 of the camera's, and a one-pixel line is a
+2 per cent dip in a row's mean. That is enough to say a line is there and where, and not what
+it looks like.
+
 ## Not done
 
 - The fork's own runner on the reviewed crate (`nt35510`'s sample under this BSP).
@@ -337,7 +395,14 @@ host through a lens, every one moved but unscaled was judged right, and eighty-t
   `blue`), and the rest of the calibration report:
   [`evidence/calibration-2026-12-26.md`](evidence/calibration-2026-12-26.md) says what is
   measured and what is not.
-- Anything about the panel at its pixel pitch, or an absolute colour or luminance.
+- Anything about the panel at its pixel pitch beyond *that a one-pixel defect is there* —
+  no modulation transfer, no sub-pixel structure — and no absolute colour or luminance.
+- Passes of the defect cards repeated at one place (the false-alarm rate is from six good
+  photographs), and a defect on the panel's first row smaller than the lamp's glare.
+- The landscape cards against a render of their own: there is none in the repository, and
+  the gradient's unlit edges are refused as the edge rule means.
+- A rig that does not need the calibration card first: the markers of the card in every
+  photograph, solved afresh each time, instead of a rig per place of the camera.
 
 ## When the camera returns
 
@@ -375,7 +440,12 @@ compares with the day.
 ### Then: the pipeline, on what the ecosystem has
 
 The tools here are hand-rolled on numpy and PIL — `find_panel`, `frame_quad`'s
-line-fitting, `homography`, `rectify`, `highpass`. Each has a maintained equivalent:
+line-fitting, `homography`, `rectify`, `highpass`. Each has a maintained equivalent. (Done
+since, on the ecosystem's side: the rig from the calibration card's ArUco markers with
+OpenCV's `findHomography` — `panelrig.py` — and the alignment of two photographs with
+`findTransformECC` — `panelaudit.py`. The camera's still refuses a fixed exposure, and after
+a change of zoom its white balance moves for a minute: `benchrun.py` waits for the picture's
+mean colour to stand still.) The rest:
 
 - **scrcpy** (`--video-source=camera`, 30–120 frames a second over ADB) replaces the
   Chrome page for automated runs: no browser, no taps, a recording to a file for
