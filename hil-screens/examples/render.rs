@@ -4,7 +4,7 @@
 //! `cargo run -p hil-screens --features std --example render`
 
 use embedded_graphics::prelude::*;
-use hil_screens::{calib, sink::PanelSink, suite, tap_mark};
+use hil_screens::{calib, defects, sink::PanelSink, suite, tap_mark};
 
 fn main() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/screens");
@@ -41,6 +41,20 @@ fn main() {
     let mut p = PanelSink::sized(800, 480);
     calib::calibration_card(&mut p, 1);
     show("00-calibration-landscape", &p);
+
+    // The defect cards the camera bench judges (`tools/panel-cam/opticalhil.py`):
+    // what the firmware shows and what the same drawing gives on the host.
+    for (name, kind) in defects::SEQUENCE {
+        let mut p = PanelSink::sized(800, 480);
+        defects::draw(&mut p, kind, 0);
+        show(&format!("10-defect-{name}"), &p);
+    }
+    let mut p = PanelSink::sized(800, 480);
+    defects::qr_card(&mut p, &defects::QR_GOOD, 8);
+    show("10-defect-qrgood", &p);
+    let mut p = PanelSink::sized(800, 480);
+    defects::qr_card(&mut p, &defects::QR_CORRUPT, 8);
+    show("10-defect-qrcorrupt", &p);
 
     let mut p = PanelSink::new();
     suite::visual_round_intro(&mut p);

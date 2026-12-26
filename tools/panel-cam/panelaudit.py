@@ -138,7 +138,9 @@ def seen(rig, img):
     colour, which of the panel's pixels the camera saw), the first two float. An array is already
     the panel's own picture and is taken as it is."""
     if isinstance(img, np.ndarray):
+        # the panel's own picture, at the rig's size: seen whole, whoever solved the rig
         rgb = img
+        mask = np.ones(img.shape[:2], bool)
     elif isinstance(rig, Marked):
         rgb, mask = rig.rig.rectify(img)
     else:

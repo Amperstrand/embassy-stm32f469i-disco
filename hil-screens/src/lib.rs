@@ -49,6 +49,7 @@ extern crate std;
 pub mod aruco_bits;
 pub mod bench;
 pub mod calib;
+pub mod defects;
 pub mod qr;
 pub mod suite;
 
