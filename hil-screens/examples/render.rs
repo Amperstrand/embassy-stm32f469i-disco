@@ -4,7 +4,7 @@
 //! `cargo run -p hil-screens --features std --example render`
 
 use embedded_graphics::prelude::*;
-use hil_screens::{sink::PanelSink, suite, tap_mark};
+use hil_screens::{calib, sink::PanelSink, suite, tap_mark};
 
 fn main() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/screens");
@@ -33,6 +33,14 @@ fn main() {
             (names[i % names.len()], i != 7)
         })
         .collect();
+
+    let mut p = PanelSink::new();
+    calib::calibration_card(&mut p, 0);
+    show("00-calibration-portrait", &p);
+
+    let mut p = PanelSink::sized(800, 480);
+    calib::calibration_card(&mut p, 1);
+    show("00-calibration-landscape", &p);
 
     let mut p = PanelSink::new();
     suite::visual_round_intro(&mut p);

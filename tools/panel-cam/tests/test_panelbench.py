@@ -21,7 +21,6 @@ the bench measures them when it has one.
 (Why this file exists: on 2026-12-22 the tools were run on the renders for the first
 time, and the grating period read 4 px for the 8 and 16 tiles of a flawless card.)
 """
-import functools
 import json
 import os
 import sys
@@ -29,76 +28,30 @@ import tempfile
 import unittest
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
-ROOT = os.path.dirname(os.path.dirname(TOOLS))
 sys.path.insert(0, TOOLS)
 import panelbench as pb  # noqa: E402
 import panelmeasure as pm  # noqa: E402
+from fakerig import (  # noqa: E402
+    PANEL_H,
+    PANEL_W,
+    RECT,
+    RENDERS,
+    photo_of,
+    render,
+    render_path,
+    tilted_quad,
+)
 
-PANEL_W, PANEL_H = pm.PANEL_W, pm.PANEL_H
-RENDERS = os.path.join(ROOT, "hil-screens", "target", "screens")
-# The panel's corners as the rectified image has them, clockwise from the top left.
-RECT = [(0, 0), (PANEL_W - 1, 0), (PANEL_W - 1, PANEL_H - 1), (0, PANEL_H - 1)]
 CARDS = ("white", "black", "red", "green", "blue", "grey16", "ramps", "rulerx", "rulery",
          "gratings", "edges", "checker8", "bars", "corner", "text")
 
 
-def render_path(card):
-    return os.path.join(RENDERS, "bench-%s.ppm" % card)
-
-
-def render(card):
-    path = render_path(card)
-    if not os.path.exists(path):
-        raise FileNotFoundError("%s is not there: `cargo run -p hil-screens --features std --example render` writes it" % path)
-    return Image.open(path).convert("RGB")
-
-
 def as_array(card):
     return np.asarray(render(card)).astype(float)
-
-
-def photo_of(card, quad, canvas, blur=1.0, noise=2.0, seed=7):
-    """A photograph as `_make_photo` makes it; one asked for twice is made once."""
-    flat = np.round(np.asarray(quad, dtype=float), 6).ravel().tolist()
-    return _make_photo(card, tuple(zip(flat[0::2], flat[1::2], strict=True)), canvas, blur, noise, seed)
-
-
-@functools.lru_cache(maxsize=None)
-def _make_photo(card, quad, canvas, blur, noise, seed):
-    quad = np.array(quad, dtype=float)
-    """The render of `card` as a camera above the bench could photograph it: standing at
-    `quad` (its four corners, clockwise from the top left) in a dark frame `canvas` pixels
-    wide and high, through a homography, then blurred by `blur` and with noise of `noise`
-    levels added. The card, where it was put, and nothing else in the frame.
-
-    The card is first laid on a black sheet four pixels larger every way, so that its outer
-    line — the panel's own first row — has dark on both sides as it does on the bench. It is
-    resampled by the tools' own `warp`, which places a pixel where it is told to: not by
-    PIL's `transform`, which is out by a fraction of a pixel that depends on the position
-    (see `test_pil_s_transform_places_a_line_by_the_fraction_of_its_position`)."""
-    sheet = Image.new("RGB", (PANEL_W + 8, PANEL_H + 8), (0, 0, 0))
-    sheet.paste(render(card), (4, 4))
-    coeffs = pm.homography([(x + 4, y + 4) for x, y in RECT], quad)  # the photo's pixels onto the sheet
-    img = Image.fromarray(np.clip(np.rint(pm.warp(np.asarray(sheet).astype(float), coeffs, canvas)), 0, 255).astype(np.uint8))
-    if blur:
-        img = img.filter(ImageFilter.GaussianBlur(blur))
-    rng = np.random.default_rng(seed)
-    a = np.asarray(img).astype(float) + rng.normal(0.0, noise, (canvas[1], canvas[0], 3))
-    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
-
-
-def tilted_quad(cx, cy, w, h, turn_deg=1.5, taper=0.97):
-    """A rectangle `w` by `h` pixels about (cx, cy) as a tilted camera sees it: turned by
-    `turn_deg`, its top edge `taper` times as long as its bottom. Clockwise from the top
-    left."""
-    local = np.array([[-w / 2 * taper, -h / 2], [w / 2 * taper, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]])
-    t = np.radians(turn_deg)
-    turn = np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])
-    return local @ turn.T + np.array([cx, cy])
 
 
 class TheMeasuresOnTheRenders(unittest.TestCase):

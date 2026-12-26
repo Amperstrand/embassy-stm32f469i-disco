@@ -35,6 +35,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tools/panel-cam/tests`: 26 tests of the camera tools without a camera — every measure
   on its own render, and the geometry on photographs made from the renders at known
   places. Run in CI by the `hil-screens` job after it writes the renders.
+- `hil-screens::calib`, `examples/calib_card` and `examples/calib_card_landscape`: the
+  calibration card, drawn by the panel and solved from a photograph. Four ArUco markers at
+  the panel's corners and a fifth naming the run, grey patches, colour bars and gratings.
+  `tools/panel-cam/panelrig.py` solves the rig from them with OpenCV's `ArucoDetector` and
+  `findHomography`, and says whether a photograph is fit to measure from. On the bench,
+  twelve photographs of three runs in both orientations solved, the corners a third of a
+  pixel out at worst. The detector reads a marker's cells with `perspectiveRemovePixelPerCell`
+  at the card's bits per cell and the adaptive threshold's window at 75; the defaults lost a
+  corner marker on two photographs of twelve.
+- `tools/panel-cam/gen_aruco.py`: the markers' bit patterns, printed for the card's Rust.
+- `tools/panel-cam/panelaudit.py`: the verdict's engine rebuilt on OpenCV's ECC. A
+  photograph is found on the one that was right (`findTransformECC`, a bare shift and an
+  affine, up a pyramid and once at the panel's own size, from what phase correlation and
+  template matching propose), and of the places — the rig as it is among them — the one is
+  kept where the least differs; a way along which a card is one colour is left alone and
+  named in `free`. On the bench's photographs of 2026-12-25, one rig and one firmware: 33 of
+  35 `same` and none `different`, where the engine before found eight `different`. A rig of
+  the first kind gains a mask of what the camera sees (`camcalib.py`, from the white card
+  against the black). `--tolerance` now counts a piece's true area, so its default is 0.6
+  per cent: the limit the old 0.3 named.
+- 67 more tests without a camera: 37 of the rig from markers, 28 of the verdict on
+  photographs made through a lens (`tests/fakerig.py`), and 2 of the calibration's lit
+  outline. The `hil-screens` job of CI runs all ninety-three after it writes the renders, by
+  pytest.  `docs/evidence/calibration-2026-12-26.md` has the rigs and the audit measured on the
+  board, and what is not measured.
 
 ### Changed
 
