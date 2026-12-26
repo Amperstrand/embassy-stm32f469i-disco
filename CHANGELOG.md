@@ -61,6 +61,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pytest.  `docs/evidence/calibration-2026-12-26.md` has the rigs and the audit measured on the
   board, and what is not measured.
 
+- `examples/read_with_picture`, `read_one` and `read_spaced`: DCS reads with the picture
+  up — fifteen registers in eight rounds back to back, one register once, and one register
+  ten times a second apart — each between two holds of one framebuffer that nothing
+  redraws, so a read that disturbed the stream shows in the second photograph. On the
+  board (2026-12-25): 120 of 120 reads answered; nothing of a single read, nor of ten a
+  second apart, shows; the back-to-back rounds tear the picture for as long as they run,
+  which is the panel's read's own limit (#15).
+- `examples/sleep_wake`: the panel put to sleep, held dark, woken and configured again,
+  with the same picture drawn after. On the board (2026-12-25): the picture comes back
+  whole.
+
 ### Changed
 
 - Every example and every on-target test starts the chip through
@@ -99,6 +110,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `examples/mics` built its Goertzel bins from that constant, so the bins it
   printed as 250 Hz to 4 kHz answered 125 Hz to 2 kHz. They are 250 Hz to 8 kHz
   now, thirty-two on two lines.
+
+- **Landscape on the NT35510 showed black: the panel answered its registers and drew
+  nothing.** The stream was timed with the header's "landscape" macros — the portrait's
+  porches exchanged, 420 pixel clocks of blanking to a line and 70 lines to a frame — and
+  the panel lights nothing so timed. The porches are the portrait's in both orientations,
+  for both panels, as the OTM8009A's header says of it; only the active area turns. And
+  with the panel's MADCTL turned (MV), its long axis is its columns: landscape asks for
+  CASET 0..799 and RASET 0..479, as ST's and Zephyr's drivers give it. On the board
+  (2026-12-25): the landscape cards whole, at 46.5 Hz. `examples/landscape_probe` and
+  `landscape_regs` are how it was found: eight interventions one register at a time.
 
 ### Documentation
 

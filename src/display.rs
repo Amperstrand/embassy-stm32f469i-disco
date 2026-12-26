@@ -193,6 +193,10 @@ pub enum DisplayOrientation {
     /// Portrait mode: 480 wide × 800 tall.
     Portrait,
     /// Landscape mode: 800 wide × 480 tall.
+    ///
+    /// The portrait turned a quarter round anticlockwise: the portrait's top edge
+    /// is landscape's left. On the NT35510 that is the panel's own doing, from
+    /// MADCTL, over the stream the panel's own timing gives it.
     Landscape,
 }
 
