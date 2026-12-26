@@ -424,3 +424,18 @@ def test_the_drift_between_two_rigs(tmp_path, capsys):
     assert pr.main(["drift", str(a), str(sideways)]) == 2
     assert json.loads(capsys.readouterr().out)["reason"] == "panel"
 
+
+def test_the_audit_lays_a_photograph_through_a_rig_from_markers():
+    """The audit gives the rig a photograph as PIL opened it (2026-12-26: the rig asked the
+    image for its `.shape`, and the audit fell over on its first real run through a rig
+    solved from markers)."""
+    import panelaudit as pa
+
+    photo = photograph()
+    marked = pa.Marked(pr.calibrate(photo, (480, 800)))
+    _, rgb, seen = pa.seen(marked, photo)
+    assert rgb.shape == (800, 480, 3) and seen.shape == (800, 480) and seen.dtype == bool
+    assert seen.mean() > 0.99
+    # and the photograph comes back as the panel: the card's strips, brighter one by one
+    patches = pr._patches(rgb.astype(np.uint8), (480, 800))
+    assert all(b > a for a, b in zip(patches, patches[1:], strict=False))

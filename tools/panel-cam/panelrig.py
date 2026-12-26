@@ -134,11 +134,12 @@ class Rig:
         the panel lay outside the photograph, the image is black and the mask
         is false.
         """
+        photo = np.asarray(photo)  # an image opened by PIL, or an array
         size = size or self.panel
         matrix = self.homography.copy()
         if tuple(size) != self.panel:
             matrix = np.diag([size[0] / self.panel[0], size[1] / self.panel[1], 1.0]) @ matrix
-        panel = cv2.warpPerspective(np.asarray(photo), matrix, tuple(size), flags=cv2.INTER_LINEAR)
+        panel = cv2.warpPerspective(photo, matrix, tuple(size), flags=cv2.INTER_LINEAR)
         held = cv2.warpPerspective(
             np.full(photo.shape[:2], 255, np.uint8), matrix, tuple(size), flags=cv2.INTER_NEAREST
         )

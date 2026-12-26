@@ -38,7 +38,12 @@ picture. Runs photographed through two rigs are compared with `--rig-against`, e
 through the rig of its own run.
 
 The exposure is the camera's: the photographs are matched in gain and the ratio reported as
-`brightness`. The lens's shading and the bench light's glare move with the rig and are taken out
+`brightness`. The white balance is the camera's too, and it is not
+matched: between photographs taken a quarter of an hour apart a red card's channels came 0.44 to
+1.43 apart from themselves (2026-12-26, five passes of one run laid on each other through a rig
+solved from the card: a pass against the next but one, fifteen of fifteen `same`; the first
+against the last, eleven, two `undecided` and two `different` that name the camera). A card's two
+versions are photographed one after the other. The lens's shading and the bench light's glare move with the rig and are taken out
 of both photographs first, over the footprint the two share. What is judged is what the panel
 drew, at half the panel's size, blurred by three pixels and high-passed: coarser than the wander
 of a rig, finer than anything a screen puts on it. What is left is compared against a threshold
