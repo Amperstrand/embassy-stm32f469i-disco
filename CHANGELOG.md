@@ -87,6 +87,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   board (2026-12-25): 120 of 120 reads answered; nothing of a single read, nor of ten a
   second apart, shows; the back-to-back rounds tear the picture for as long as they run,
   which is the panel's read's own limit (#15).
+- `examples/read_cadence`: the round's fifteen registers once at each of seven waits between
+  a read and the next — one burst to a `HOLD` line, 22 to 228 ms a read as measured — that
+  a recording says where the tear begins (#15). On the board (2026-12-26, evening): torn
+  through at 22 and 37 ms a read, not from 67 ms on.
 - `examples/sleep_wake`: the panel put to sleep, held dark, woken and configured again,
   with the same picture drawn after. On the board (2026-12-25): the picture comes back
   whole.
@@ -156,7 +160,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   round's fifteen reads; whole before, between the rounds and after. `aea97e4`'s porches
   neither made it nor took it away. The same evening's second recording: one read, and ten
   a second apart (`read_one`, `read_spaced`), tear no frame at all at 27 frames a second —
-  the tear is a burst's, not a read's.
+  the tear is a burst's, not a read's. And where it begins, from a third recording of a new
+  example: torn through at 22, 30 and 42 ms a read, no burst torn through from 62 ms on —
+  single frames touched now and then — and nothing at a second.
 - The package job's comment, in ci.yml, names both of the blockers it waits on:
   `nt35510` 0.2.1 on crates.io, and `pdm-cic` 0.1.0 — a path dependency without a version
   since #77. It named one.

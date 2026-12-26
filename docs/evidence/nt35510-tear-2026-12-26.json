@@ -243,5 +243,85 @@
    "torn_frames": 0,
    "lowest_agreement": 1.0
   }
+ },
+ "cadence": {
+  "what": "examples/read_cadence: the round's fifteen registers once, at each of seven waits between a read and the next, one burst a HOLD line; recorded 21:08:25-21:09:12 UTC, 1,410 frames at 30.3 frames a second, every line of the firmware's log on the host's clock",
+  "elf": "f8178b52a3bc00695ebb99e2aabdbaecea7d03b716c9a6514523b54e8730d1a0",
+  "rule": "a frame is torn when its coarse agreement with the whole card before the bursts is under 0.90; touched, when under 0.97",
+  "caveat": "the host's clock on the lines of this run moved in steps of about 104 ms (probe-rs delivered the log in batches; 20-40 ms in the two recordings before), so the cadences are as designed (22 ms a read and the wait), each burst's frames are those between its first and last line as the host read them, and each burst's place is known to three frames",
+  "bursts": {
+   "cad_22": {
+    "burst_s": 0.314,
+    "frames": 10,
+    "torn": 10,
+    "touched": 10,
+    "lowest_agreement": 0.123,
+    "mean_agreement": 0.434,
+    "ms_a_read_as_designed": 22,
+    "ms_a_read_as_the_clock_read_the_burst": 22.4
+   },
+   "cad_30": {
+    "burst_s": 0.523,
+    "frames": 16,
+    "torn": 14,
+    "touched": 15,
+    "lowest_agreement": 0.223,
+    "mean_agreement": 0.46,
+    "ms_a_read_as_designed": 30,
+    "ms_a_read_as_the_clock_read_the_burst": 37.4
+   },
+   "cad_42": {
+    "burst_s": 0.523,
+    "frames": 17,
+    "torn": 8,
+    "touched": 8,
+    "lowest_agreement": 0.517,
+    "mean_agreement": 0.881,
+    "ms_a_read_as_designed": 42,
+    "ms_a_read_as_the_clock_read_the_burst": 37.4
+   },
+   "cad_62": {
+    "burst_s": 0.94,
+    "frames": 29,
+    "torn": 0,
+    "touched": 4,
+    "lowest_agreement": 0.904,
+    "mean_agreement": 0.984,
+    "ms_a_read_as_designed": 62,
+    "ms_a_read_as_the_clock_read_the_burst": 67.1
+   },
+   "cad_82": {
+    "burst_s": 1.146,
+    "frames": 35,
+    "torn": 3,
+    "touched": 6,
+    "lowest_agreement": 0.885,
+    "mean_agreement": 0.982,
+    "ms_a_read_as_designed": 82,
+    "ms_a_read_as_the_clock_read_the_burst": 81.9
+   },
+   "cad_122": {
+    "burst_s": 1.77,
+    "frames": 53,
+    "torn": 0,
+    "touched": 0,
+    "lowest_agreement": 0.997,
+    "mean_agreement": 0.998,
+    "ms_a_read_as_designed": 122,
+    "ms_a_read_as_the_clock_read_the_burst": 126.4
+   },
+   "cad_222": {
+    "burst_s": 3.194,
+    "frames": 97,
+    "torn": 1,
+    "touched": 11,
+    "lowest_agreement": 0.873,
+    "mean_agreement": 0.99,
+    "ms_a_read_as_designed": 222,
+    "ms_a_read_as_the_clock_read_the_burst": 228.1
+   }
+  },
+  "pauses": "whole in every pause between bursts: 85-89 frames each, lowest agreement 0.995",
+  "after": "whole from the first frame after the last read (0.998)"
  }
 }

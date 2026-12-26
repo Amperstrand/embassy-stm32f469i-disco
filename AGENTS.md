@@ -522,6 +522,7 @@ and [`docs/evidence/nt35510-qualification-2026-12-26.md`](docs/evidence/nt35510-
 | The picture after the back-to-back reads | 11 photographs `same` as before — taken after the reads had ended (6.3 s of reads, the first photograph 8 s in) |
 | The picture while the back-to-back reads run | **torn, on this build**: a recording and 48 photographs from the hold's first moment (2026-12-26, evening) — eight tears, one to a round, 0.29–0.34 s each, the time of the round's fifteen reads; whole before, between rounds and after. `docs/evidence/nt35510-tear-2026-12-26.md`. The morning's "not seen again" was a sampling fault: `follow` waited 8 s into a hold whose event lasts 6.3 s; `--many` now photographs from 0.1 s in |
 | One read, and ten a second apart, with the picture up | no frame torn in a 27-frames-a-second recording (0 of 121, 0 of 351; every read's line on the host's clock): the tear is a burst's |
+| Where the tear begins (`read_cadence`, 2026-12-26, evening) | fifteen reads at 22, 30, 42, 62, 82, 122, 222 ms a read as designed, one recording at 30 frames a second: torn through at 22, 30 and 42 ms (10 of 10, 14 of 16, 8 of 17); no burst torn through from 62 ms on (single frames touched); whole in every pause. The line is between 42 and 62 ms for this camera; the host's clock on that run moved in 104 ms steps |
 | Sleep and wake | asleep and awake-unconfigured the panel dark; after, `same` as before |
 
 Not run: the defect cards repeated at one place (the false-alarm rate is from six good
