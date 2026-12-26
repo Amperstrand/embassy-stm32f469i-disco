@@ -519,7 +519,8 @@ and [`docs/evidence/nt35510-qualification-2026-12-26.md`](docs/evidence/nt35510-
 | A stale screen; a torn one | the card before it; 8 of 8 photographs torn at each place, 38–382 rows split |
 | The good card, three holds | never found defective; its place σ 0.02–0.035 px over twenty photographs a hold |
 | Register reads, alone, spaced, back to back with a picture up | 1 of 1, 10 of 10, 120 of 120 answered; `0x0A` = `9c` every time; the window `0..479`, `0..799` |
-| The picture through the back-to-back reads | 11 photographs `same` as before: the tear of #15 (seen on 2026-12-25, 42 photographs, another build) not seen again on this one |
+| The picture after the back-to-back reads | 11 photographs `same` as before — taken after the reads had ended (6.3 s of reads, the first photograph 8 s in) |
+| The picture while the back-to-back reads run | **torn, on this build**: a recording and 48 photographs from the hold's first moment (2026-12-26, evening) — eight tears, one to a round, 0.29–0.34 s each, the time of the round's fifteen reads; whole before, between rounds and after. `docs/evidence/nt35510-tear-2026-12-26.md`. The morning's "not seen again" was a sampling fault: `follow` waited 8 s into a hold whose event lasts 6.3 s; `--many` now photographs from 0.1 s in |
 | Sleep and wake | asleep and awake-unconfigured the panel dark; after, `same` as before |
 
 Not run: the defect cards repeated at one place (the false-alarm rate is from six good

@@ -23,7 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   balance moved for a minute and more after one (2026-12-26), and its settings do not say
   so. `index.html` reports that mean colour with every frame; `capcheck.py` judges
   sharpness against the card's own blur and takes a flat or two-tone picture past the
-  rules its content explains. `tests/test_benchrun.py`, `tests/test_opticalhil.py`.
+  rules its content explains. A `--many` series is taken from 0.1 s into its hold unless
+  `--settle` is given, `interval` is kept between its photographs, and `follow` keeps when
+  each `HOLD` line was seen (`holds.json`) and the host's clock before every line of the
+  firmware's log: six seconds in, the 6.3 s of #15's reads were missed on 2026-12-26.
+  `tests/test_benchrun.py`, `tests/test_opticalhil.py`.
 - `init(config)`: `embassy_stm32::init` with the BSP's clock presets, then the chip's
   flash accelerator, which embassy's `init` leaves off.
 - `pdm_cic::Decimator`: the microphone's path from the wire to samples, beside the bare
@@ -143,8 +147,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   judged by.
 - `docs/evidence/nt35510-qualification-2026-12-26.md`: the panel crate's qualification
   cards reproduced with the camera — 1, 10 and 120 register reads answered, the address
-  window the whole panel, the picture the same through the back-to-back reads in eleven
-  photographs, and the one before sleep after wake.
+  window the whole panel, the picture after the back-to-back reads and after wake the one
+  from before.
+- `docs/evidence/nt35510-tear-2026-12-26.md`: **the tear of #15 photographed on this
+  build**, with a clock on it. The eleven photographs of the record above were taken after
+  the reads had ended (6.3 s of reads, the first photograph 8 s in). A recording of the
+  same ELF shows eight tears, one to a round, 0.29–0.34 s each, exactly the time of the
+  round's fifteen reads; whole before, between the rounds and after. `aea97e4`'s porches
+  neither made it nor took it away.
 - The package job's comment, in ci.yml, names both of the blockers it waits on:
   `nt35510` 0.2.1 on crates.io, and `pdm-cic` 0.1.0 — a path dependency without a version
   since #77. It named one.

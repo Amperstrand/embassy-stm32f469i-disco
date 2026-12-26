@@ -381,7 +381,16 @@ verdicts are as the cards say, with a one-pixel shift at 1.01–1.04 px against 
 panel crate's own cards — register reads alone, spaced and back to back with a picture up,
 sleep and wake — ran the same way in
 [`evidence/nt35510-qualification-2026-12-26.md`](evidence/nt35510-qualification-2026-12-26.md):
-120 of 120 reads answered and the picture the same in eleven photographs through them.
+120 of 120 reads answered and the picture the same in the eleven photographs taken in the
+hold of the reads and after them — after the reads had ended, as it turned out: the same
+ELF recorded the same evening tears for exactly as long as each round's reads are in flight,
+[`evidence/nt35510-tear-2026-12-26.md`](evidence/nt35510-tear-2026-12-26.md). Three rules
+came with that evening: **a series is photographed from its hold's first moment** — `--many`
+waits 0.1 s, not the six of a card, and the host says which it did; **the host keeps when
+things happened** — `holds.json` for the `HOLD` lines, the host's clock in ms before every
+line of the firmware's log; and **for *when*, record** — a photograph's moment is known to
+about 0.15 s, the encoding and the transfer not being in its account, where a frame of
+`control?record=on` is known to a frame.
 
 What the camera sees of a defect is a statistic of a line or a block, not a resolved pixel:
 at zoom 1.0 one of the panel's pixels is 0.86 of the camera's, and a one-pixel line is a
@@ -403,6 +412,10 @@ it looks like.
   the gradient's unlit edges are refused as the edge rule means.
 - A rig that does not need the calibration card first: the markers of the card in every
   photograph, solved afresh each time, instead of a rig per place of the camera.
+- The reading of a recording as a command of the package: the tear record's table was made
+  from `ffmpeg`'s frames and the firmware's log by hand. And the moment of a photograph
+  from the page itself — the frame's capture time as the browser knows it — until which
+  *when* is read from a recording.
 
 ## When the camera returns
 

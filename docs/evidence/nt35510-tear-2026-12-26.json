@@ -1,0 +1,218 @@
+{
+ "what": "read_with_picture on the board, recorded by the bench phone's camera (1920x1440, 27.0 frames a second, 48 s) while every line of the firmware's log was read with the host's clock",
+ "elf": {
+  "read_with_picture": "7dae0185338bd3656e65477afbbe9eea24bce4712a16d85c5a693813be859361"
+ },
+ "camera": {
+  "zoom": 1.0,
+  "ev": -1.5,
+  "rig_error_px": 0.223
+ },
+ "how_the_video_is_placed_against_the_firmware": "the card is on the panel at 6.59 s of the video; HOLD read_during comes 30.081 s after HOLD read_before in the firmware's log; and the card is taken to have been up 0.13 s before the line that follows its drawing was read, which puts the first tear with round 1's reads",
+ "rule": "a frame is torn when its coarse agreement with the card before the reads is under 0.90",
+ "rounds": [
+  {
+   "round": 0,
+   "first_line_s": 0.0,
+   "last_line_s": 0.317,
+   "reads": 15
+  },
+  {
+   "round": 1,
+   "first_line_s": 0.727,
+   "last_line_s": 1.148,
+   "reads": 15
+  },
+  {
+   "round": 2,
+   "first_line_s": 1.563,
+   "last_line_s": 1.879,
+   "reads": 15
+  },
+  {
+   "round": 3,
+   "first_line_s": 2.288,
+   "last_line_s": 2.707,
+   "reads": 15
+  },
+  {
+   "round": 4,
+   "first_line_s": 3.119,
+   "last_line_s": 3.436,
+   "reads": 15
+  },
+  {
+   "round": 5,
+   "first_line_s": 3.846,
+   "last_line_s": 4.265,
+   "reads": 15
+  },
+  {
+   "round": 6,
+   "first_line_s": 4.677,
+   "last_line_s": 4.991,
+   "reads": 15
+  },
+  {
+   "round": 7,
+   "first_line_s": 5.507,
+   "last_line_s": 5.822,
+   "reads": 15
+  }
+ ],
+ "video": [
+  {
+   "state": "whole",
+   "from_frame": 801,
+   "to_frame": 841,
+   "from_s": -1.676,
+   "to_s": -0.014,
+   "frames": 41,
+   "lowest_agreement": 0.994
+  },
+  {
+   "state": "torn",
+   "from_frame": 842,
+   "to_frame": 849,
+   "from_s": 0.027,
+   "to_s": 0.317,
+   "frames": 8,
+   "lowest_agreement": 0.081
+  },
+  {
+   "state": "whole",
+   "from_frame": 850,
+   "to_frame": 859,
+   "from_s": 0.358,
+   "to_s": 0.737,
+   "frames": 10,
+   "lowest_agreement": 0.998
+  },
+  {
+   "state": "torn",
+   "from_frame": 860,
+   "to_frame": 868,
+   "from_s": 0.775,
+   "to_s": 1.115,
+   "frames": 9,
+   "lowest_agreement": 0.016
+  },
+  {
+   "state": "whole",
+   "from_frame": 869,
+   "to_frame": 879,
+   "from_s": 1.152,
+   "to_s": 1.567,
+   "frames": 11,
+   "lowest_agreement": 0.964
+  },
+  {
+   "state": "torn",
+   "from_frame": 880,
+   "to_frame": 887,
+   "from_s": 1.606,
+   "to_s": 1.904,
+   "frames": 8,
+   "lowest_agreement": -0.069
+  },
+  {
+   "state": "whole",
+   "from_frame": 888,
+   "to_frame": 898,
+   "from_s": 1.942,
+   "to_s": 2.307,
+   "frames": 11,
+   "lowest_agreement": 0.908
+  },
+  {
+   "state": "torn",
+   "from_frame": 899,
+   "to_frame": 909,
+   "from_s": 2.342,
+   "to_s": 2.667,
+   "frames": 11,
+   "lowest_agreement": -0.042
+  },
+  {
+   "state": "whole",
+   "from_frame": 910,
+   "to_frame": 922,
+   "from_s": 2.701,
+   "to_s": 3.113,
+   "frames": 13,
+   "lowest_agreement": 0.927
+  },
+  {
+   "state": "torn",
+   "from_frame": 923,
+   "to_frame": 932,
+   "from_s": 3.151,
+   "to_s": 3.437,
+   "frames": 10,
+   "lowest_agreement": 0.044
+  },
+  {
+   "state": "whole",
+   "from_frame": 933,
+   "to_frame": 945,
+   "from_s": 3.476,
+   "to_s": 3.872,
+   "frames": 13,
+   "lowest_agreement": 0.925
+  },
+  {
+   "state": "torn",
+   "from_frame": 946,
+   "to_frame": 955,
+   "from_s": 3.903,
+   "to_s": 4.208,
+   "frames": 10,
+   "lowest_agreement": -0.01
+  },
+  {
+   "state": "whole",
+   "from_frame": 956,
+   "to_frame": 968,
+   "from_s": 4.245,
+   "to_s": 4.639,
+   "frames": 13,
+   "lowest_agreement": 0.925
+  },
+  {
+   "state": "torn",
+   "from_frame": 969,
+   "to_frame": 979,
+   "from_s": 4.679,
+   "to_s": 5.008,
+   "frames": 11,
+   "lowest_agreement": -0.135
+  },
+  {
+   "state": "whole",
+   "from_frame": 980,
+   "to_frame": 992,
+   "from_s": 5.039,
+   "to_s": 5.444,
+   "frames": 13,
+   "lowest_agreement": 0.985
+  },
+  {
+   "state": "torn",
+   "from_frame": 993,
+   "to_frame": 1002,
+   "from_s": 5.484,
+   "to_s": 5.78,
+   "frames": 10,
+   "lowest_agreement": 0.095
+  },
+  {
+   "state": "whole",
+   "from_frame": 1003,
+   "to_frame": 1010,
+   "from_s": 5.81,
+   "to_s": 6.043,
+   "frames": 8,
+   "lowest_agreement": 0.966
+  }
+ ]
+}

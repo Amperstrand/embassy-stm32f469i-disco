@@ -2,6 +2,7 @@
 camera's colour to stand still after a change."""
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -51,3 +52,51 @@ def test_settle_gives_up_waiting_after_steady_s(tmp_path, monkeypatch):
     monkeypatch.setattr(benchrun.time, "sleep", slept.append)
     benchrun.settle(8765, str(tmp_path), "t", None, None, None, None, 1, said.append)
     assert len(slept) == 1 + benchrun.STEADY_S // 2 and "still moving after %d s" % benchrun.STEADY_S in said[-1]
+
+
+def test_follow_keeps_when_each_hold_was_seen_and_spaces_a_runs_photographs(tmp_path, monkeypatch):
+    class Firmware:
+        """probe-rs as the bench sees it: a log that grows a hold at a time."""
+
+        def __init__(self, *a, stdout=None, **k):
+            r, w = os.pipe()
+            self.stdout, self.pen, self.polls, self.returncode = os.fdopen(r, "rb"), os.fdopen(w, "wb"), 0, None
+
+        def poll(self):
+            self.polls += 1
+            self.pen.write({1: b"[INFO ] HOLD before\n", 3: b"[INFO ] HOLD during\n[INFO ] HOLD after\n"}.get(self.polls, b""))
+            self.pen.flush()
+            return self.returncode
+
+        def send_signal(self, sig):
+            self.pen.close()  # the firmware's log ends
+
+        def wait(self, *a):
+            return 0
+
+    elf = tmp_path / "app.elf"
+    elf.write_bytes(b"\x7fELF")
+    shots, slept, said = [], [], []
+    monkeypatch.setattr(benchrun.subprocess, "Popen", Firmware)
+    monkeypatch.setattr(benchrun, "settle", lambda *a, **k: None)
+
+    def grab(port, out, shot, *a, **k):
+        shots.append(shot)
+        (tmp_path / "run" / (shot + ".jpg")).write_bytes(b"jpeg")
+        return {"bytes": 4, "settings": {}}
+
+    monkeypatch.setattr(benchrun, "grab", grab)
+    monkeypatch.setattr(benchrun.time, "sleep", slept.append)
+    monkeypatch.setattr(benchrun, "say", said.append)
+    a = benchrun.argparse.Namespace(out=str(tmp_path), tag="run", elf=str(elf), firmware="", probe="p", chip="c", port=8765, zoom=1.0, ev=-1.5, exp=None, iso=None,
+                                    settle_camera=6, max=60, settle=None, skip=None, many=["during=2"], shots=1, interval=0.25, fresh=0, until="after")
+    assert benchrun.cmd_follow(a) == 0
+    held = json.loads((tmp_path / "run" / "holds.json").read_text())
+    assert [h["name"] for h in held] == ["before", "during", "after"] and [h["index"] for h in held] == [1, 2, 3]
+    assert held[0]["seen_at"] <= held[1]["seen_at"] <= held[2]["seen_at"]
+    assert shots == ["01-before", "02-during-k1", "02-during-k2", "03-after"] and 0.25 in slept  # a wait between a run's photographs, none after the last
+    assert slept[0] == 0.1 and 6.0 not in slept and said[1].startswith("photographs of a series")  # into each hold a tenth of a second, not the six of a card, and said
+    assert [s for s in said if "HOLD" in s][:1] == ["01 HOLD before seen"]
+    lines = (tmp_path / "run" / "rtt.log").read_text().splitlines()
+    assert [line.split(" ", 1)[1] for line in lines] == ["[INFO ] HOLD before", "[INFO ] HOLD during", "[INFO ] HOLD after"]  # each with the host's ms before it
+    assert all(0 < int(line.split(" ", 1)[0]) <= held[2]["seen_at"] * 1000 for line in lines)

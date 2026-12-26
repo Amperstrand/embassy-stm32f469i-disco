@@ -1,10 +1,14 @@
 # The NT35510's qualification cards, on the camera bench — 2026-12-26
 
 The panel crate's hardware evidence, reproduced on the F469 on ai-legion-small with the
-bench's phone: what the panel answers over its register reads, what it shows through them,
-and what it shows after sleep and wake. **Every read was answered and the picture held:
-1 of 1, 10 of 10, 120 of 120; after wake the picture is the one from before, photograph
-against photograph.** The tear that #15 photographed on 2026-12-25 was not seen again — on this build, through this camera.
+bench's phone: what the panel answers over its register reads, what it shows after them,
+and what it shows after sleep and wake. **Every read was answered — 1 of 1, 10 of 10, 120
+of 120 — and after wake the picture is the one from before, photograph against
+photograph.** The picture is `same` in the eleven photographs of the back-to-back reads,
+which were taken after the reads had ended: **the tear that #15 photographed on 2026-12-25
+is on this build too, and was photographed the same evening** —
+[the tear record](nt35510-tear-2026-12-26.md). An earlier version of this page read the
+eleven as the tear's absence.
 
 The firmware is this branch, `panel-cam/optical-hil` with the gate's branch
 (`gate/nt35510-v0.2.2`) merged: the examples rebuilt at 18:26:56 UTC and flashed one after
@@ -57,17 +61,18 @@ The audit compares each photograph with the one before the reads, through the on
 |---|---|---|
 | `read_one` | after the read | `same` |
 | `read_spaced` | 8 during, 1 after | 9 `same` |
-| `read_with_picture` | 10 during the back-to-back reads, 1 after | 11 `same` |
+| `read_with_picture` | 10 in the hold of the reads, from 8 s in (the eight rounds were over at 6.3 s), 1 after | 11 `same` |
 | `sleep_wake` | asleep | `different`: the panel dark, the bench's lamp in it |
 | `sleep_wake` | awake, unconfigured | `different`: the panel dark |
 | `sleep_wake` | after | `same` as before |
 
-- **The picture holds through back-to-back DCS reads.** On 2026-12-25, with another build,
-  the picture tore (#15, 42 photographs through `conwrt-bench`'s `panel-camera.sh`, on a build made before its examples were committed and before the driver's porches changed); here eleven photographs during 120 reads and after them are the
-  one from before, blocks against blocks. The two runs differ in more than the day: the
-  build (this one is hashed before it runs, and carries `aea97e4`'s portrait porches) and
-  the camera (`conwrt-bench`'s, 42 photographs against 11). What made the tear, and what
-  took it away, is not known from photographs alone.
+- **The picture after the back-to-back DCS reads is the one from before**, blocks against
+  blocks. The eleven photographs say that and no more: the rounds take 6.3 s and the first
+  of them was taken 8 s in. Photographed from the first moment, the picture tears for as
+  long as each round's reads are in flight and is whole between rounds and after them — on
+  this build, which carries `aea97e4`'s portrait porches
+  ([the tear record](nt35510-tear-2026-12-26.md), a recording and 48 photographs). What
+  the two days differed by was the sampling, not the panel.
 - **Wake restores the picture.** Asleep and awake-unconfigured the panel shows nothing but
   the lamp's reflection; configured again, it is the picture from before sleep.
 
@@ -92,10 +97,10 @@ another picture (agreement −0.004) — so `landscape_frame` is known fit and n
 
 ## To run it again
 
-    python3 benchrun.py follow --tag read-with-picture --elf elhs/read_with_picture --zoom 1.0 --ev -1.5 --settle-camera 6 --settle 8 --many read_during=10 --until read_after --max 240
+    python3 benchrun.py follow --tag read-with-picture --elf elhs/read_with_picture --zoom 1.0 --ev -1.5 --settle-camera 6 --many read_during=10 --until read_after --max 240   # from 0.1 s in: the reads last 6.3 s
     python3 benchrun.py follow --tag read-spaced --elf elhs/read_spaced --zoom 1.0 --ev -1.5 --settle-camera 6 --settle 2 --many spaced_during=8 --until spaced_after --max 120
     python3 benchrun.py follow --tag sleep-wake --elf elhs/sleep_wake --zoom 1.0 --ev -1.5 --settle-camera 6 --settle 10 --until sw_after --max 200
     python3 benchrun.py follow --tag calib-portrait --elf elhs/calib_card --zoom 1.0 --ev -1.5 --settle-camera 6 --settle 6 --until calib_0 --max 60
-    python3 opticalhil.py calibrate --photo RUN/calib-portrait/01-calib_0.jpg --panel 800x480 --run N --out RUN/rig-portrait.json
+    python3 opticalhil.py calibrate --photo RUN/calib-portrait/01-calib_0.jpg --account RUN/calib-portrait/01-calib_0.json --panel 480x800 --run 0 --out RUN/rig-portrait.json
     python3 opticalhil.py check --run RUN/read-with-picture --rig RUN/rig-portrait.json --all --out RUN/read-with-picture/validity.json
     python3 opticalhil.py compare --rig RUN/rig-portrait.json --golden RUN/read-with-picture/01-read_before.jpg --photo RUN/read-with-picture/02-read_during-k1.jpg
