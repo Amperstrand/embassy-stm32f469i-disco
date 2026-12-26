@@ -147,6 +147,7 @@ def clockwise(points):
 def _join(poly, i):
     """The polygon with the edge `i` gone: its neighbours — the edges before it and after it —
     become one side where they are nearly parallel, and meet in a corner where they are not."""
+    poly = np.asarray(poly, dtype=float)
     k = len(poly)
     a, b, c, d = poly[(i - 1) % k], poly[i], poly[(i + 1) % k], poly[(i + 2) % k]
     u, v = b - a, d - c
@@ -155,7 +156,7 @@ def _join(poly, i):
     else:
         m = np.array([u, -v])
         corner = b + u * np.linalg.solve(m, c - b)[0]
-    return poly[:i] + [corner] + poly[i + 2:]
+    return np.vstack([poly[:i], corner[None, :], poly[i + 2:]])
 
 
 def _side(poly, i, thinned):

@@ -55,9 +55,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the first kind gains a mask of what the camera sees (`camcalib.py`, from the white card
   against the black). `--tolerance` now counts a piece's true area, so its default is 0.6
   per cent: the limit the old 0.3 named.
-- 64 more tests without a camera: 36 of the rig from markers and 28 of the verdict on
-  photographs made through a lens (`tests/fakerig.py`). The `hil-screens` job of CI runs all
-  ninety after it writes the renders, by pytest.
+- 66 more tests without a camera: 36 of the rig from markers, 28 of the verdict on
+  photographs made through a lens (`tests/fakerig.py`), and 2 of the calibration's lit
+  outline. The `hil-screens` job of CI runs all ninety-two after it writes the renders, by
+  pytest.
 
 ### Changed
 
