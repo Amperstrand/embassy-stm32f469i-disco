@@ -21,6 +21,9 @@
 const v = document.getElementById('v'), s = document.getElementById('s'), d = document.getElementById('d');
 let track = null, cap = null, want = 0, torchWanted = false, stillBroken = false, zoom = null, ev = null, exp = null, iso = null;
 let lastBlob = 0, empties = 0, why = '', mutes = 0;
+// The camera's own account of the newest frame it delivered — when, and which one — read
+// in the video callback; it goes with every photograph, and tells a live stream from a frozen one.
+let frameMeta = null;
 let qr = null, decoding = false, decodes = [], rec = null, chunks = [], recChunksWanted = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -64,12 +67,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   decodeLoop();
 })();
 
+let drawnAt = 0, drawnFrame = null;  // when the preview was last drawn for a photograph, and the camera's account of the frame then current
 async function videoFrame(quality) {
   for (let i = 0; i < 20 && v.videoWidth === 0; i++) await sleep(50);
   if (v.videoWidth === 0) return null;
   const c = document.createElement('canvas');
   c.width = v.videoWidth; c.height = v.videoHeight;
   c.getContext('2d').drawImage(v, 0, 0);
+  drawnAt = performance.now();
+  drawnFrame = frameMeta;  // read now: by the time the photograph is encoded, a later frame's account has come
   return await new Promise(r => c.toBlob(r, 'image/jpeg', quality || 0.95));
 }
 
@@ -80,6 +86,8 @@ async function grab(kind) {
     blob = await Promise.race([cap.takePhoto().catch(() => null), sleep(4000).then(() => 'timeout')]);
     if (blob === 'timeout') { stillBroken = true; blob = null; d.textContent = 'photograph timed out once: frames of the preview from now on'; }
   }
+  // The camera's own photograph has no account of a delivered frame: only a frame of the preview has.
+  const preview = !blob;
   if (!blob) blob = await videoFrame(kind === 'still' ? 0.98 : 0.95);
   if (!blob || blob.size === 0) {
     empties++;
@@ -88,7 +96,37 @@ async function grab(kind) {
     return;
   }
   lastBlob = blob.size;
-  await fetch('/frame?want=' + want, { method: 'POST', body: blob });
+  // With the photograph: the newest delivered frame's time and number, the moment this was
+  // drawn, and what the camera says it is doing (set or asked for), so no picture is judged
+  // without knowing how old it was and how it was exposed.
+  const m = preview && drawnFrame ? '&fe=' + drawnFrame.fe + '&mt=' + drawnFrame.mt + '&pf=' + drawnFrame.pf + '&g=' + drawnAt : '';
+  await fetch('/frame?want=' + want + m + '&st=' + encodeURIComponent(JSON.stringify(cameraState())), { method: 'POST', body: blob });
+}
+
+// The picture's mean colour, from a twelfth of it: how the camera's automatic white balance and
+// exposure stand. They keep moving for a minute and more after a change of zoom (2026-12-26),
+// and nothing the track's settings say shows it.
+function colourMean() {
+  if (v.videoWidth === 0) return null;
+  const c = document.createElement('canvas'); c.width = 12; c.height = 8;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(v, 0, 0, 12, 8);
+  const d = x.getImageData(0, 0, 12, 8).data; let r = 0, g = 0, b = 0;
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+  const n = d.length / 4; return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
+}
+
+function cameraState() {
+  const st = track ? track.getSettings() : {};
+  return { zoom: st.zoom, ec: st.exposureCompensation, et: st.exposureTime, iso: st.iso, fr: st.frameRate, w: st.width, h: st.height, mc: colourMean(),
+    rs: track ? track.readyState : null, muted: track ? track.muted : null, vrs: v.readyState, paused: v.paused,
+    asked: { zoom: zoom, ev: ev, exp: exp, iso: iso }, why: why };
+}
+
+// Sets one camera control and, when the camera refuses it, says so to the host's log: a
+// request that is silently dropped looks on the host like an exposure that changed nothing.
+async function setControl(key, value) {
+  try { await track.applyConstraints({ advanced: [{ [key]: value }] }); }
+  catch (e) { d.textContent = key + ' ' + value + ' refused'; await fetch('/note', { method: 'POST', body: 'refused ' + key + '=' + value + ': ' + (e && e.name) }); }
 }
 
 let camStream = null;
@@ -127,7 +165,7 @@ async function decodeLoop() {
     delivered++;
   };
   if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
-    const loop = () => { process(); v.requestVideoFrameCallback(loop); };
+    const loop = (now, meta) => { frameMeta = { fe: now, mt: meta.mediaTime, pf: meta.presentedFrames }; process(); v.requestVideoFrameCallback(loop); };
     v.requestVideoFrameCallback(loop);
   } else {
     const loop = () => { process(); requestAnimationFrame(loop); };
@@ -170,7 +208,6 @@ async function poll() {
     try {
       const r = await fetch('/cmd', { cache: 'no-store' });
       const c = await r.json();
-      if (c.want && c.want !== want) { want = c.want; await grab(c.kind); }
       if (c.torch === true || c.torch === false) {
         torchWanted = c.torch;
         if (track) { try { await track.applyConstraints({ advanced: [{ torch: c.torch }] }); } catch (e) {} }
@@ -180,17 +217,17 @@ async function poll() {
       if ((c.exp === null || typeof c.exp === 'number') && c.exp !== exp && track) {
         // A fixed exposure time, in the camera's own units (see capabilities.json), or null for auto.
         exp = c.exp;
-        try { await track.applyConstraints({ advanced: [{ exposureTime: exp }] }); } catch (e) { d.textContent = 'exposure ' + exp + ' refused'; }
+        await setControl('exposureTime', exp);
       }
       if ((c.iso === null || typeof c.iso === 'number') && c.iso !== iso && track) {
         iso = c.iso;
-        try { await track.applyConstraints({ advanced: [{ iso: iso }] }); } catch (e) { d.textContent = 'iso ' + iso + ' refused'; }
+        await setControl('iso', iso);
       }
       if (typeof c.ev === 'number' && c.ev !== ev && track) {
         // Exposure compensation, in stops: a full white card clips at auto-exposure (2026-12-21),
         // and then neither white balance nor the bright end of a grey ramp can be read.
         ev = c.ev;
-        try { await track.applyConstraints({ advanced: [{ exposureCompensation: ev }] }); } catch (e) { d.textContent = 'ev ' + ev + ' refused'; }
+        await setControl('exposureCompensation', ev);
       }
       if (typeof c.mark === 'string' && c.mark !== mark) {
         // A phase's name, in the decoder's own timeline: the firmware's clock is not this one's.
@@ -207,11 +244,15 @@ async function poll() {
       }
       if (typeof c.zoom === 'number' && c.zoom !== zoom && track) {
         zoom = c.zoom;
-        try { await track.applyConstraints({ advanced: [{ zoom: zoom }] }); } catch (e) { d.textContent = 'zoom ' + zoom + ' refused'; }
+        await setControl('zoom', zoom);
       }
       // The server sends booleans: compared with 'on' until 2026-12-21, the recorder never started.
       if (c.record === true && (!rec || rec.state === 'inactive')) await record(true);
       if (c.record === false && rec && rec.state !== 'inactive') await record(false);
+      // The camera is set before the photograph is taken in the same round: asked for in one
+      // request, a change of zoom or exposure was applied after the frame it came with (2026-12-26:
+      // the first photograph of every setting in a sweep was taken at the one before).
+      if (c.want && c.want !== want) { want = c.want; await grab(c.kind); }
       const st = track ? track.getSettings() : {};
       s.textContent = (st.width || '?') + 'x' + (st.height || '?') + ' ' + (st.frameRate || '?') + 'fps torch:' + (st.torch === true ? 'ON' : 'off') + ' zoom:' + (st.zoom || 1) + ' ev:' + ev + ' exp:' + (st.exposureTime || 'auto') + ' iso:' + (st.iso || 'auto') + ' frames:' + want + ' fps:' + deliveredNow + (crop ? ' crop' : '') + (native ? ' native' : ' px:' + decodePx) + ' last:' + lastBlob + ' empty:' + empties + ' v:' + v.videoWidth + (v.paused ? ' paused' : '') + ' rs' + v.readyState + ' muted:' + (track && track.muted) + ' mutes:' + mutes + (why ? ' WHY: ' + why : '') + (stillBroken ? ' (preview frames)' : '');
       if (decoding && decodes.length) await flushDecodes();

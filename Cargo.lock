@@ -911,8 +911,8 @@ checksum = "8d5439c4ad607c3c23abf66de8c8bf57ba8adcd1f129e699851a6e43935d339d"
 
 [[package]]
 name = "nt35510"
-version = "0.2.1"
-source = "git+https://github.com/Amperstrand/nt35510?rev=49a372c#49a372cd00389b1df5862a8cfbbcdfb2a022bb24"
+version = "0.2.2"
+source = "git+https://github.com/Amperstrand/nt35510?rev=dbdeab99b462b3ddb0327ede33ecee9b16df5e3c#dbdeab99b462b3ddb0327ede33ecee9b16df5e3c"
 dependencies = [
  "embedded-display-controller",
  "embedded-hal 1.0.0",

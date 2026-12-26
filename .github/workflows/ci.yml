@@ -111,12 +111,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: The camera tools on the host
-        run: pip install numpy pillow
+      - name: What the camera tools need
+        run: pip install pytest numpy pillow opencv-python-headless scikit-image
       - name: The camera tools against the renders and photographs made from them
+        # pytest, not unittest: the rig's and the audit's tests are plain functions.
         run: |
           cargo run -q -p hil-screens --features std --example render
-          python -m unittest discover -s tools/panel-cam/tests
+          python -m pytest tools/panel-cam/tests -q
 
       # The FIR in pdm-cic's decimator was designed by a script; the script, run again,
       # must give the taps the Rust holds. docs/microphones.md, "The decimator".

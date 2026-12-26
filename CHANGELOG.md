@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `tools/panel-cam/opticalhil.py`: the optical HIL run as one set of commands — `doctor`,
+  `calibrate`, `check` (may a photograph be judged; a run's sharpest raises the bar),
+  `expose`, `repeat` (the unchanged card's noise, 3σ floors and the card's place to a
+  hundredth of a pixel), `compare`, `three`, `defects` (one line a card, each defect by its
+  own measure and the noise floor), `report`. With it the defect cards were run on the
+  board at two places of the camera: 36 of 36 verdicts as the cards say, a one-pixel
+  shift at 1.01–1.04 px against a 0.07–0.10 px floor, a tear as rows split between dark
+  and light (`docs/evidence/defect-cards-2026-12-26.md`).
+- `tools/panel-cam/benchrun.py`: `follow --many CARD=N` (many photographs of one hold),
+  `fresh=0` asked for as long as the camera has not refreshed the frame, and after a
+  change of zoom a wait until the picture's mean colour stands still — the camera's white
+  balance moved for a minute and more after one (2026-12-26), and its settings do not say
+  so. `index.html` reports that mean colour with every frame; `capcheck.py` judges
+  sharpness against the card's own blur and takes a flat or two-tone picture past the
+  rules its content explains. A `--many` series is taken from 0.1 s into its hold unless
+  `--settle` is given, `interval` is kept between its photographs, and `follow` keeps when
+  each `HOLD` line was seen (`holds.json`) and the host's clock before every line of the
+  firmware's log: six seconds in, the 6.3 s of #15's reads were missed on 2026-12-26.
+  `tests/test_benchrun.py`, `tests/test_opticalhil.py`.
 - `init(config)`: `embassy_stm32::init` with the BSP's clock presets, then the chip's
   flash accelerator, which embassy's `init` leaves off.
 - `pdm_cic::Decimator`: the microphone's path from the wire to samples, beside the bare
@@ -35,6 +54,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tools/panel-cam/tests`: 26 tests of the camera tools without a camera — every measure
   on its own render, and the geometry on photographs made from the renders at known
   places. Run in CI by the `hil-screens` job after it writes the renders.
+- `hil-screens::calib`, `examples/calib_card` and `examples/calib_card_landscape`: the
+  calibration card, drawn by the panel and solved from a photograph. Four ArUco markers at
+  the panel's corners and a fifth naming the run, grey patches, colour bars and gratings.
+  `tools/panel-cam/panelrig.py` solves the rig from them with OpenCV's `ArucoDetector` and
+  `findHomography`, and says whether a photograph is fit to measure from. On the bench,
+  twelve photographs of three runs in both orientations solved, the corners a third of a
+  pixel out at worst. The detector reads a marker's cells with `perspectiveRemovePixelPerCell`
+  at the card's bits per cell and the adaptive threshold's window at 75; the defaults lost a
+  corner marker on two photographs of twelve.
+- `tools/panel-cam/gen_aruco.py`: the markers' bit patterns, printed for the card's Rust.
+- `tools/panel-cam/panelaudit.py`: the verdict's engine rebuilt on OpenCV's ECC. A
+  photograph is found on the one that was right (`findTransformECC`, a bare shift and an
+  affine, up a pyramid and once at the panel's own size, from what phase correlation and
+  template matching propose), and of the places — the rig as it is among them — the one is
+  kept where the least differs; a way along which a card is one colour is left alone and
+  named in `free`. On the bench's photographs of 2026-12-25, one rig and one firmware: 33 of
+  35 `same` and none `different`, where the engine before found eight `different`. A rig of
+  the first kind gains a mask of what the camera sees (`camcalib.py`, from the white card
+  against the black). `--tolerance` now counts a piece's true area, so its default is 0.6
+  per cent: the limit the old 0.3 named.
+- 67 more tests without a camera: 37 of the rig from markers, 28 of the verdict on
+  photographs made through a lens (`tests/fakerig.py`), and 2 of the calibration's lit
+  outline. The `hil-screens` job of CI runs all ninety-three after it writes the renders, by
+  pytest.  `docs/evidence/calibration-2026-12-26.md` has the rigs and the audit measured on the
+  board, and what is not measured.
+
+- `examples/read_with_picture`, `read_one` and `read_spaced`: DCS reads with the picture
+  up — fifteen registers in eight rounds back to back, one register once, and one register
+  ten times a second apart — each between two holds of one framebuffer that nothing
+  redraws, so a read that disturbed the stream shows in the second photograph. On the
+  board (2026-12-25): 120 of 120 reads answered; nothing of a single read, nor of ten a
+  second apart, shows; the back-to-back rounds tear the picture for as long as they run,
+  which is the panel's read's own limit (#15).
+- `examples/read_cadence`: the round's fifteen registers once at each of seven waits between
+  a read and the next — one burst to a `HOLD` line, 22 to 222 ms a read as designed — that
+  a recording says where the tear begins (#15). On the board (2026-12-26, evening): torn
+  through at 22, 30 and 42 ms a read, not from 62 ms on.
+- `tools/panel-cam/teartrace.py`: a recording against the firmware's log. `trace` finds the
+  card's arrival in the video, anchors it to the first `HOLD` line of the log, takes the
+  whole card as the median of the hold before the first read, and says of each burst of
+  the firmware's lines which frames were torn and touched, and for how long the picture was
+  gone — as a table and as JSON. Run on the three recordings of the tear record it gives
+  their tables again. Its test makes a recording no camera took.
+- `examples/sleep_wake`: the panel put to sleep, held dark, woken and configured again,
+  with the same picture drawn after. On the board (2026-12-25): the picture comes back
+  whole.
 
 ### Changed
 
@@ -75,8 +140,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   printed as 250 Hz to 4 kHz answered 125 Hz to 2 kHz. They are 250 Hz to 8 kHz
   now, thirty-two on two lines.
 
+- **Landscape on the NT35510 showed black: the panel answered its registers and drew
+  nothing.** The stream was timed with the header's "landscape" macros — the portrait's
+  porches exchanged, 420 pixel clocks of blanking to a line and 70 lines to a frame — and
+  the panel lights nothing so timed. The porches are the portrait's in both orientations,
+  for both panels, as the OTM8009A's header says of it; only the active area turns. And
+  with the panel's MADCTL turned (MV), its long axis is its columns: landscape asks for
+  CASET 0..799 and RASET 0..479, as ST's and Zephyr's drivers give it. On the board
+  (2026-12-25): the landscape cards whole, at 46.5 Hz. `examples/landscape_probe` and
+  `landscape_regs` are how it was found: eight interventions one register at a time.
+
 ### Documentation
 
+- `docs/evidence/defect-cards-2026-12-26.md`: the camera bench's sensitivity test on the
+  board, eighteen cards at two places of the camera, the tables and the noise they are
+  judged by.
+- `docs/evidence/nt35510-qualification-2026-12-26.md`: the panel crate's qualification
+  cards reproduced with the camera — 1, 10 and 120 register reads answered, the address
+  window the whole panel, the picture after the back-to-back reads and after wake the one
+  from before.
+- `docs/evidence/nt35510-tear-2026-12-26.md`: **the tear of #15 photographed on this
+  build**, with a clock on it. The eleven photographs of the record above were taken after
+  the reads had ended (6.3 s of reads, the first photograph 8 s in). A recording of the
+  same ELF shows eight tears, one to a round, 0.29–0.34 s each, exactly the time of the
+  round's fifteen reads; whole before, between the rounds and after. `aea97e4`'s porches
+  neither made it nor took it away. The same evening's second recording: one read, and ten
+  a second apart (`read_one`, `read_spaced`), tear no frame at all at 27 frames a second —
+  the tear is a burst's, not a read's. And where it begins, from a third recording of a new
+  example: torn through at 22, 30 and 42 ms a read, no burst torn through from 62 ms on —
+  single frames touched now and then — and nothing at a second.
 - The package job's comment, in ci.yml, names both of the blockers it waits on:
   `nt35510` 0.2.1 on crates.io, and `pdm-cic` 0.1.0 — a path dependency without a version
   since #77. It named one.

@@ -1,0 +1,71 @@
+{
+ "photographs": 60,
+ "fit": 60,
+ "verdicts_against_the_first": {
+  "same": 60
+ },
+ "shift_px": {
+  "std": [
+   0.034,
+   0.035
+  ],
+  "max_abs": [
+   0.16,
+   0.13
+  ]
+ },
+ "scale_ppm": {
+  "std": [
+   22,
+   30
+  ]
+ },
+ "camera_drift_px": {
+  "max": 1.17,
+  "unreadable": 0
+ },
+ "sharpness": {
+  "min": 60.0,
+  "max": 75.7
+ },
+ "pixel_noise_levels": {
+  "all": [
+   1.3,
+   3.86
+  ],
+  "flat": [
+   0.9,
+   1.46
+  ],
+  "flat_share": 0.025
+ },
+ "measures_against_the_first": {
+  "top_blue": {
+   "mean": -30.13,
+   "std": 1.8783,
+   "max_abs_dev": 3.5027
+  },
+  "row_240": {
+   "mean": 0.9996,
+   "std": 0.0005,
+   "max_abs_dev": 0.0012
+  },
+  "col_400": {
+   "mean": 0.9195,
+   "std": 0.0028,
+   "max_abs_dev": 0.0079
+  },
+  "text_band": {
+   "mean": 3.8966,
+   "std": 0.6882,
+   "max_abs_dev": 1.2869
+  }
+ },
+ "measure_floor_3sigma": {
+  "top_blue": 5.6349,
+  "row_240": 0.0015,
+  "col_400": 0.0084,
+  "text_band": 2.0646,
+  "shift_px": 0.104
+ }
+}
