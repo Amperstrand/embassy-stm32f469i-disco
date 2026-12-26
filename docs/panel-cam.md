@@ -32,6 +32,7 @@ on 2026-12-21; the measures below are from that day's runs.
 | `tools/panel-cam/panelrig.py`, `panelaudit.py` | host | the rig from the calibration card's markers (`calibrate`, `ready`, `drift`, `rectify`); the verdict, photograph against photograph (`same`, `audit`) — [the rig, and the verdict](#the-rig-and-the-verdict) |
 | `tools/panel-cam/benchrun.py`, `capcheck.py`, `server.py` | host; the bench | one session from the host's side: `follow` (flash, photograph each `HOLD`, as many of one card as asked), `burst`, `expose`, `last`; and whether a photograph may be judged at all (`check`: the frame's account, the camera against the rig, the panel's edges, its sharpness and exposure) |
 | `tools/panel-cam/opticalhil.py` | host | a run as data: `doctor`, `calibrate`, `check`, `expose`, `repeat`, `compare`, `three`, `defects`, `report` — [the defect cards](#the-defect-cards-and-what-the-camera-saw) |
+| `tools/panel-cam/teartrace.py` | host | a recording against the firmware's log (`trace`): the card's arrival anchors the video to the first `HOLD` line; each burst of reads gets its frames — torn, touched, whole — and the intervals the picture was gone |
 | `tools/panel-cam/tests/` | host; CI | the tools against their inputs' known truth: the renders, and photographs made from them ([below](#the-tools-without-a-camera)) |
 | `hil-screens::bench` | firmware (host-testable) | the measuring cards |
 | `hil-screens::defects`, `examples/defect_cards.rs` | firmware (host-testable) | the card with each defect drawn on purpose, and the example that holds them |
@@ -390,7 +391,10 @@ waits 0.1 s, not the six of a card, and the host says which it did; **the host k
 things happened** — `holds.json` for the `HOLD` lines, the host's clock in ms before every
 line of the firmware's log; and **for *when*, record** — a photograph's moment is known to
 about 0.15 s, the encoding and the transfer not being in its account, where a frame of
-`control?record=on` is known to a frame.
+`control?record=on` is known to a frame. `teartrace.py trace` reads the one against the
+other: the card's arrival in the video is anchored to the first `HOLD` line of the log, and
+each burst of the firmware's lines gets its frames — torn, touched, whole — and for how long
+the picture was gone.
 
 What the camera sees of a defect is a statistic of a line or a block, not a resolved pixel:
 at zoom 1.0 one of the panel's pixels is 0.86 of the camera's, and a one-pixel line is a
@@ -412,10 +416,10 @@ it looks like.
   the gradient's unlit edges are refused as the edge rule means.
 - A rig that does not need the calibration card first: the markers of the card in every
   photograph, solved afresh each time, instead of a rig per place of the camera.
-- The reading of a recording as a command of the package: the tear record's table was made
-  from `ffmpeg`'s frames and the firmware's log by hand. And the moment of a photograph
-  from the page itself — the frame's capture time as the browser knows it — until which
-  *when* is read from a recording.
+- The moment of a photograph from the page itself — the frame's capture time as the
+  browser knows it — until which *when* is read from a recording. And `teartrace.py` finds
+  the card's arrival by a rise in brightness that stays: a recording that begins with its
+  card already up, or a second firmware's pass in the same recording, needs `--up-frame`.
 
 ## When the camera returns
 

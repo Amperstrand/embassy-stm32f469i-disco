@@ -88,9 +88,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   second apart, shows; the back-to-back rounds tear the picture for as long as they run,
   which is the panel's read's own limit (#15).
 - `examples/read_cadence`: the round's fifteen registers once at each of seven waits between
-  a read and the next — one burst to a `HOLD` line, 22 to 228 ms a read as measured — that
+  a read and the next — one burst to a `HOLD` line, 22 to 222 ms a read as designed — that
   a recording says where the tear begins (#15). On the board (2026-12-26, evening): torn
-  through at 22 and 37 ms a read, not from 67 ms on.
+  through at 22, 30 and 42 ms a read, not from 62 ms on.
+- `tools/panel-cam/teartrace.py`: a recording against the firmware's log. `trace` finds the
+  card's arrival in the video, anchors it to the first `HOLD` line of the log, takes the
+  whole card as the median of the hold before the first read, and says of each burst of
+  the firmware's lines which frames were torn and touched, and for how long the picture was
+  gone — as a table and as JSON. Run on the three recordings of the tear record it gives
+  their tables again. Its test makes a recording no camera took.
 - `examples/sleep_wake`: the panel put to sleep, held dark, woken and configured again,
   with the same picture drawn after. On the board (2026-12-25): the picture comes back
   whole.
