@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `tools/panel-cam/tests`: 26 tests of the camera tools without a camera — every measure
   on its own render, and the geometry on photographs made from the renders at known
-  places.
+  places. Run in CI by the `hil-screens` job after it writes the renders.
 - `hil-screens::calib`, `examples/calib_card` and `examples/calib_card_landscape`: the
   calibration card, drawn by the panel and solved from a photograph. Four ArUco markers at
   the panel's corners and a fifth naming the run, grey patches, colour bars and gratings.
@@ -56,8 +56,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   against the black). `--tolerance` now counts a piece's true area, so its default is 0.6
   per cent: the limit the old 0.3 named.
 - 64 more tests without a camera: 36 of the rig from markers and 28 of the verdict on
-  photographs made through a lens (`tests/fakerig.py`). The `panel-cam` job of CI renders
-  the cards on the host and runs them.
+  photographs made through a lens (`tests/fakerig.py`). The `hil-screens` job of CI runs all
+  ninety after it writes the renders, by pytest.
 
 ### Changed
 
