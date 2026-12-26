@@ -63,7 +63,7 @@ class Frames:
         camera's delivered frame was when it was photographed, whether the camera had
         delivered a new frame since the photograph before, and the camera's settings."""
         m = self.meta
-        media = m.get("mt")
+        media = m.get("mt") if isinstance(m.get("mt"), (int, float)) else None
         return {
             "want": self.want,
             "kind": self.kind,
@@ -72,8 +72,8 @@ class Frames:
             "received_at": m.get("at"),
             "age_s": round(time.time() - m["at"], 3) if "at" in m else None,
             "media_time": media,
-            "presented_frames": m.get("pf"),
-            "frame_age_ms": round(m["g"] - m["fe"], 1) if "fe" in m and "g" in m else None,
+            "presented_frames": m.get("pf") if isinstance(m.get("pf"), (int, float)) else None,
+            "frame_age_ms": round(m["g"] - m["fe"], 1) if isinstance(m.get("fe"), (int, float)) and isinstance(m.get("g"), (int, float)) else None,
             "same_frame_as_last": (media == self.prev_media) if media is not None and self.prev_media is not None else None,
             "settings": m.get("st"),
         }
@@ -165,7 +165,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._send(504, b'{"error": "no frame came: is the page open in the phone\'s browser?"}')
             info = FRAMES.describe()
             info["host_wait_s"] = round(time.time() - asked, 3)
-            fresh = float(query["fresh"][0]) if "fresh" in query else None
+            fresh = float(query["fresh"][0]) if "fresh" in query and float(query["fresh"][0]) > 0 else None  # 0: whatever comes
             if FRAMES.stale(fresh):
                 return self._send(409, json.dumps({"error": "a stale frame", "frame_age_ms": info["frame_age_ms"], "limit_ms": fresh}).encode())
             with open(os.path.join(OUT, "last.json"), "w") as f:

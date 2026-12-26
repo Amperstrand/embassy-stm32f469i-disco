@@ -22,8 +22,8 @@ flat mid-tone area may be the screen's own design. With the host's render of wha
 should show (`expected=`), both become refusals.
 """
 
+import cv2
 import numpy as np
-
 import panelrig as pr
 
 LIMITS = {
@@ -33,10 +33,12 @@ LIMITS = {
     "ec_apart": 0.05,  # its exposure compensation from the rig's, in stops
     "hi_max": 0.35,  # of the panel at 250 or more: overexposed (raised by a light `expected`)
     "hi_over": 0.10,  # ... or this much more of the panel at 250 than the expected has
+    "blown_max": 0.02,  # with the expected: of what was drawn in greys darker than white, this much reading 250 or more
     "contrast_min": 12.0,  # levels between the panel's 5th and 95th percentile
     "dark_max": 0.97,  # of the panel at 5 or less: dark
     "sharpness_min": 40.0,  # the variance of the panel's Laplacian
     "sharpness_share": 0.25,  # ... or under this share of the sharpest photograph of the run
+    "sharp_share_min": 0.03,  # with the expected: the photograph's sharpness over the render's, seen through a soft lens (sharp photographs: 0.035 and up)
     "cover_max": 0.5,  # of the panel in flat, mid-tone blocks: something may stand in front of it
     "cover_cell": 32,  # the blocks, in panel pixels
     "cover_std": 3.0,  # how flat a block must be
@@ -148,6 +150,10 @@ def check(photo, rig, account=None, limits=None, sharpest=None, expected=None):
     ok, why, numbers, _ = pr.readiness(photo, rig=rig, age=age)
     reasons += why
     warnings += numbers.get("warnings", [])
+    if expected is not None and exposure(pr.gray(np.asarray(expected)))["p95"] < pr.LIT:
+        # A black card shows no step from panel to bezel, wherever the camera stands: the rig's
+        # edges are not what refuses it.
+        reasons = [r for r in reasons if "no step from panel to bezel" not in r]
     metrics.update({k: v for k, v in numbers.items() if k != "warnings"})
     rgb, mask = rig.rectify(np.asarray(photo))
     ex = exposure(pr.gray(rgb), mask)
@@ -159,19 +165,34 @@ def check(photo, rig, account=None, limits=None, sharpest=None, expected=None):
         metrics["expected_hi"] = want["hi"]
     if ex["hi"] > hi_max:
         reasons.append("overexposed: %.0f%% of the panel is at 250 or more" % (100 * ex["hi"]))
+    if expected is not None:
+        # The host's render says which of the panel's pixels were drawn in a grey darker than white:
+        # read at 250 or more, the photograph has lost them to the light.
+        want = pr.gray(np.asarray(expected))
+        mid = (want >= 60) & (want < 200) & mask
+        blown = float(((pr.gray(rgb) >= 250) & mid).sum() / max(1, mid.sum())) if mid.any() else 0.0
+        metrics["blown"] = round(blown, 4)
+        if blown > L["blown_max"]:
+            reasons.append("overexposed: %.0f%% of what was drawn in greys darker than white reads 250 or more" % (100 * blown))
     if ex["lo"] > L["dark_max"]:
         dark = "the panel is dark: %.0f%% of it at 5 or less" % (100 * ex["lo"])
         if expected is not None and exposure(pr.gray(np.asarray(expected)))["lo"] < L["dark_max"]:
             reasons.append("underexposed, " + dark)
         else:
             warnings.append(dark)
-    if ex["contrast"] >= L["contrast_min"]:
-        if metrics.get("sharpness") is not None:
-            least = L["sharpness_min"]
-            if sharpest:
-                least = max(least, L["sharpness_share"] * sharpest)
-            if metrics["sharpness"] < least:
-                reasons.append("soft: the panel's sharpness is %s, and %s is the least this run judges by" % (metrics["sharpness"], round(least, 1)))
+    if ex["contrast"] >= L["contrast_min"] and metrics.get("sharpness") is not None:
+        least = L["sharpness_min"]
+        if sharpest:  # among photographs of one run: half of its sharpest, and a card of little detail is not held to forty
+            least = max(min(least, 2 * L["sharpness_share"] * sharpest), L["sharpness_share"] * sharpest)
+        # A card of large flat areas is soft by content, not by camera: with the host's render the
+        # question is what share of its detail, seen through a soft lens, the photograph kept.
+        share = None
+        if expected is not None:
+            seen = pr.gray(cv2.GaussianBlur(np.asarray(expected), (0, 0), 0.8))
+            share = metrics["sharpness"] / max(1.0, sharpness(seen))
+            metrics["sharpness_share"] = round(share, 4)
+        if metrics["sharpness"] < least and (share is None or share < L["sharp_share_min"]):
+            reasons.append("soft: the panel's sharpness is %s, and %s is the least this run judges by" % (metrics["sharpness"], round(least, 1)))
     else:
         warnings.append("the panel shows one level (contrast %s): sharpness says nothing of it" % ex["contrast"])
     metrics["cover"] = cover(rgb, mask, L["cover_cell"], L["cover_std"])

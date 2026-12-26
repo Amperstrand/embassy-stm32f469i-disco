@@ -62,16 +62,16 @@ def get(port, path, timeout=10):
         return json.loads(r.read().decode())
 
 
-def grab(port, out, name, tag, zoom=None, ev=None, exp=None, iso=None, fresh=None, retries=3):
+def grab(port, out, name, tag, zoom=None, ev=None, exp=None, iso=None, fresh=None, retries=3, kind="video"):
     """One photograph into `out/name.jpg` with its account in `out/name.json`; the account
     is returned (with `error` instead when no photograph came). A frame the camera had
     not refreshed is asked for again, `retries` times, before it is kept with its account."""
-    query = {"kind": "video"}
+    query = {"kind": kind}
     for k, v in (("zoom", zoom), ("ev", ev), ("exp", exp), ("iso", iso)):
         if v is not None:
             query[k] = v
     asked = utc()
-    for attempt in range(retries + 1):
+    for _attempt in range(retries + 1):
         q = dict(query, fresh=fresh) if fresh is not None else query
         status, body, head = ask(port, "grab", q)
         try:
@@ -83,14 +83,14 @@ def grab(port, out, name, tag, zoom=None, ev=None, exp=None, iso=None, fresh=Non
         time.sleep(0.5)
     path = os.path.join(out, name + ".jpg")
     rec = {"file": os.path.basename(path), "tag": tag, "card": name, "asked_at": asked}
-    rec.update({k: account.get(k) for k in ("want", "media_time", "presented_frames", "frame_age_ms", "same_frame_as_last", "received_at", "host_wait_s")})
+    rec.update({k: account.get(k) for k in ("want", "kind", "media_time", "presented_frames", "frame_age_ms", "same_frame_as_last", "received_at", "host_wait_s")})
     rec["asked_for"] = {k: v for k, v in (("zoom", zoom), ("ev", ev), ("exp", exp), ("iso", iso)) if v is not None}
     try:
         rec["settings"] = json.loads(head.get("settings", "null"))
     except ValueError:
         rec["settings"] = None
     if status != 200:
-        rec["error"] = {"status": status, "body": body[:200].decode(errors="replace"), "attempts": attempt + 1}
+        rec["error"] = {"status": status, "body": body[:200].decode(errors="replace"), "attempts": _attempt + 1}
         return rec
     with open(path, "wb") as f:
         f.write(body)
@@ -100,6 +100,9 @@ def grab(port, out, name, tag, zoom=None, ev=None, exp=None, iso=None, fresh=Non
     with open(os.path.join(out, "manifest.jsonl"), "a") as f:
         f.write(json.dumps(rec) + "\n")
     return rec
+
+
+STEADY_S = 40  # how long to wait for the camera's colour to stand still after a change
 
 
 def settle(port, out, tag, zoom, ev, exp, iso, seconds, log):
@@ -114,7 +117,23 @@ def settle(port, out, tag, zoom, ev, exp, iso, seconds, log):
         ask(port, "control", query)
     time.sleep(seconds)
     r = grab(port, out, "settle", tag, zoom, ev, exp, iso, None)
-    log("camera %s: settings %s" % (query or "as it was", json.dumps(r.get("settings"))))
+    # The camera's automatic white balance keeps moving for a minute and more after a change of
+    # zoom, and its settings do not say so (2026-12-26): wait until the picture's mean colour
+    # stands still, two frames two seconds apart, for at most STEADY_S.
+    before, waited = (r.get("settings") or {}).get("mc"), 0.0
+    while before and waited < STEADY_S:
+        time.sleep(2)
+        waited += 2
+        r = grab(port, out, "settle", tag, zoom, ev, exp, iso, None)
+        now = (r.get("settings") or {}).get("mc")
+        if now and max(abs(a - b) for a, b in zip(before, now, strict=True)) <= 1:
+            before = now  # the later of the two: the picture as it stands
+            break
+        before = now
+    steady = "mean colour %s, steady" % before if before else "no mean colour from the page"
+    if before and waited >= STEADY_S:
+        steady = "mean colour still moving after %d s: %s" % (STEADY_S, before)
+    log("camera %s: settings %s; %s%s" % (query or "as it was", json.dumps(r.get("settings")), steady, " after %d s more" % waited if waited else ""))
 
 
 def say(msg):
@@ -143,8 +162,10 @@ def cmd_follow(a):
                 if a.skip and name in a.skip:
                     say("%02d %s: skipped" % (seen, name))
                     continue
-                for k in range(a.shots):
-                    shot = "%02d-%s" % (seen, name) + ("-k%d" % (k + 1) if a.shots > 1 else "")
+                many = dict((c.split("=")[0], int(c.split("=")[1])) for c in a.many)  # noqa: C420
+                count = many.get(name, a.shots)
+                for k in range(count):
+                    shot = "%02d-%s" % (seen, name) + ("-k%d" % (k + 1) if count > 1 else "")
                     r = grab(a.port, d, shot, a.tag, a.zoom, a.ev, a.exp, a.iso, a.fresh)
                     if "error" in r:
                         say("%02d %s: no photograph: %s" % (seen, name, r["error"]))
@@ -182,7 +203,7 @@ def cmd_burst(a):
     settle(a.port, d, a.tag, a.zoom, a.ev, a.exp, a.iso, a.settle_camera, say)
     for i in range(a.n):
         shot = "%03d-%s" % (i + 1, a.tag)
-        r = grab(a.port, d, shot, a.tag, a.zoom, a.ev, a.exp, a.iso, a.fresh)
+        r = grab(a.port, d, shot, a.tag, a.zoom, a.ev, a.exp, a.iso, a.fresh, kind=a.kind)
         say(shot + (": " + r["error"]["body"] if "error" in r else ": %d bytes, frame %s ms old, same as last: %s" % (r["bytes"], r.get("frame_age_ms"), r.get("same_frame_as_last"))))
         if i + 1 < a.n:
             time.sleep(a.interval)
@@ -223,6 +244,7 @@ def main(argv=None):
         s.add_argument("--iso", help="a fixed ISO, or auto")
         s.add_argument("--fresh", type=float, default=500.0, help="refuse a frame older than this, ms, and ask again (0: keep whatever comes)")
         s.add_argument("--settle-camera", type=float, default=settle_default, help="seconds after the camera is set before the first photograph")
+        s.add_argument("--kind", choices=("video", "still"), default="video", help="a frame of the preview, or the camera's own photograph")
         s.add_argument("--out", required=True)
 
     f = sub.add_parser("follow", help="flash an ELF and photograph each `HOLD <card>`")
@@ -237,6 +259,7 @@ def main(argv=None):
     f.add_argument("--interval", type=float, default=1.0, help="seconds between them")
     f.add_argument("--until", help="stop after this card")
     f.add_argument("--skip", nargs="*", help="cards not to photograph")
+    f.add_argument("--many", nargs="*", default=[], metavar="CARD=N", help="N photographs of one card, a second apart (a card torn as it is drawn: one photograph may miss it)")
     f.add_argument("--max", type=float, default=900.0, help="seconds to follow for, at most")
 
     b = sub.add_parser("burst", help="photographs of one unchanged screen")
@@ -252,8 +275,8 @@ def main(argv=None):
     e.add_argument("--shots", type=int, default=2)
     e.add_argument("--settle", type=float, default=2.5, help="seconds after a change before the photograph")
 
-    l = sub.add_parser("last", help="the camera's account of the last frame")
-    l.add_argument("--port", type=int, default=8765)
+    last = sub.add_parser("last", help="the camera's account of the last frame")
+    last.add_argument("--port", type=int, default=8765)
     a = ap.parse_args(argv)
     return {"follow": cmd_follow, "burst": cmd_burst, "expose": cmd_expose, "last": cmd_last}[a.what](a)
 

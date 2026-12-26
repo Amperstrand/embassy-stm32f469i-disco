@@ -103,9 +103,21 @@ async function grab(kind) {
   await fetch('/frame?want=' + want + m + '&st=' + encodeURIComponent(JSON.stringify(cameraState())), { method: 'POST', body: blob });
 }
 
+// The picture's mean colour, from a twelfth of it: how the camera's automatic white balance and
+// exposure stand. They keep moving for a minute and more after a change of zoom (2026-12-26),
+// and nothing the track's settings say shows it.
+function colourMean() {
+  if (v.videoWidth === 0) return null;
+  const c = document.createElement('canvas'); c.width = 12; c.height = 8;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(v, 0, 0, 12, 8);
+  const d = x.getImageData(0, 0, 12, 8).data; let r = 0, g = 0, b = 0;
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+  const n = d.length / 4; return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
+}
+
 function cameraState() {
   const st = track ? track.getSettings() : {};
-  return { zoom: st.zoom, ec: st.exposureCompensation, et: st.exposureTime, iso: st.iso, fr: st.frameRate, w: st.width, h: st.height,
+  return { zoom: st.zoom, ec: st.exposureCompensation, et: st.exposureTime, iso: st.iso, fr: st.frameRate, w: st.width, h: st.height, mc: colourMean(),
     rs: track ? track.readyState : null, muted: track ? track.muted : null, vrs: v.readyState, paused: v.paused,
     asked: { zoom: zoom, ev: ev, exp: exp, iso: iso }, why: why };
 }
