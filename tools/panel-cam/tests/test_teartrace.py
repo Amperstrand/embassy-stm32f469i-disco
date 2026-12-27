@@ -107,6 +107,8 @@ def test_comes_up_is_the_first_rise_that_stays_and_the_log_keeps_the_host_clock(
     assert (tt.comes_up(step, 1 / FPS), tt.comes_up(ramp, 1 / FPS), tt.comes_up(again, 1 / FPS)) == (20, 20, 20)
     # a recording that begins with its card up has no rise to anchor by: what is found is later, and is not the card's arrival
     assert tt.comes_up([70.0] * 60 + [20.0] * 60 + [70.0] * 60, 1 / FPS) == 120
+    # and a panel that never changes has none: the trace refuses rather than anchor at its first frame
+    assert tt.comes_up([70.0] * 200, 1 / FPS) is None
     rtt = tmp_path / "rtt.log"
     rtt.write_text("1798319311459 [INFO ] HOLD x\nnot a line of the log\n1798319311505 [INFO ] READ y\n")
     assert tt.log_lines(str(rtt)) == [(1798319311.459, "[INFO ] HOLD x"), (1798319311.505, "[INFO ] READ y")]
@@ -125,3 +127,12 @@ def test_a_burst_before_the_card_is_refused(tmp_path, capsys):
         assert "no whole card to judge by" in str(e)
     else:
         raise AssertionError("a burst that ends before the card is up was traced")
+    # a panel that shows one card from the first frame: nothing to anchor by, and the trace says so
+    for i in range(1, 121):
+        Image.fromarray(frame(UP + 40, np.random.default_rng(3))).save(d / ("%06d.jpg" % i), quality=95)
+    try:
+        tt.main(["trace", "--frames", str(d), "--pts", str(pts), "--rtt", str(rtt), "--rig", str(rig), "--hold", "cadence_before", "--bursts", r"READ (\w+)"])
+    except SystemExit as e:
+        assert "give --up-frame" in str(e)
+    else:
+        raise AssertionError("a recording with no card's arrival was anchored")

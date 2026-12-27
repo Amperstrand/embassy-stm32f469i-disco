@@ -81,11 +81,12 @@ def comes_up(lum, frame_s):
     """The frame the card comes up at (0-based): the first frame of the first rise that stays —
     the panel dark, or held on what the last firmware left, for half a second, and then the card.
     A tear and the picture's return after it are later and smaller, or not sustained from a low
-    level; a burst torn through for long would not be told from a card, so the anchor is the first."""
+    level; a burst torn through for long would not be told from a card, so the anchor is the first.
+    None when there is no such rise."""
     lum = np.asarray(lum, np.float64)
     half, stay = max(3, round(0.5 / frame_s)), max(3, round(1.0 / frame_s))
     if len(lum) < 2 * half + stay:
-        return 0
+        return None
     low, high = np.percentile(lum, [5, 95])
     least = max(12.0, 0.3 * (high - low))  # a rise worth a card
     mean = np.convolve(lum, np.ones(3) / 3, mode="valid")  # mean[i]: frames i .. i + 2
@@ -95,7 +96,7 @@ def comes_up(lum, frame_s):
         quarter = before + 0.25 * rise
         if rise >= least and lum[i] >= quarter and mean[i : i + stay].min() >= before + 0.6 * rise:
             return i
-    return 0
+    return None
 
 
 def whole_card(paths, first, last, rig):
@@ -123,7 +124,12 @@ def trace(paths, pts, rig, lines, hold, bursts, shift=SHIFT, torn=TORN, touched=
 
     lum = [float(pr.gray(panel(i)).mean()) for i in range(len(paths))]
     frame = float(np.median(np.diff(pts)))
-    up = comes_up(lum, frame) if up is None else up - 1
+    if up is None:
+        up = comes_up(lum, frame)
+        if up is None:
+            raise SystemExit("the card's arrival was not found in the recording: no rise in brightness that stays; give --up-frame")
+    else:
+        up = up - 1
 
     def to_video(t):
         return float(pts[up] + (t - hold_t) - shift)
@@ -181,7 +187,7 @@ def trace(paths, pts, rig, lines, hold, bursts, shift=SHIFT, torn=TORN, touched=
     result["intervals"] = [dict(from_frame=it["from_frame"] + 1, to_frame=it["to_frame"] + 1, frames=it["to_frame"] - it["from_frame"] + 1,
                                 from_s=it["from_s"], to_s=it["to_s"], lowest=it["lowest"]) for it in intervals]
     # outside every burst: a frame's width clear of its lines on either side, for a frame that straddles a burst's edge is neither
-    edge = set(i for _, _, win in windows.values() for i in range(win[0] - 1, win[-1] + 2)) if windows else set()
+    edge = set(i for _, _, win in windows.values() if win for i in range(win[0] - 1, win[-1] + 2))
     outside = np.array([agree[i] for i in range(lo, hi + 1) if i not in edge], np.float64)
     result["outside_bursts"] = dict(frames=int(len(outside)), lowest=round(float(outside.min()), 3) if len(outside) else None,
                                     mean=round(float(outside.mean()), 4) if len(outside) else None)
