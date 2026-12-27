@@ -15,8 +15,15 @@ nothing on it is changed beyond one browser tab.
 
 `video` is a frame of the preview (fast); `still` is the camera's own photograph
 when the browser has it, else a frame of the preview.
+
+With every frame the page says when the camera delivered it and what the camera is set
+to. `/grab` answers with that in headers (`X-Frame-Age`, `X-Media-Time`, `X-Settings`),
+the last frame's account is at `GET /last.json`, and `fresh=MS` refuses a frame the camera
+delivered more than `MS` ms before the photograph was taken: a frozen stream, a tab the
+browser stopped. Two photographs of one delivered frame are flagged `same_frame_as_last`.
 """
 import argparse
+import hashlib
 import http.server
 import json
 import os
@@ -48,6 +55,28 @@ class Frames:
         self.event = threading.Event()
         self.frame = None
         self.decodes = 0
+        self.meta = {}  # what the page said of the last frame taken: see `describe`
+        self.prev_media = None  # the media time of the frame before it
+
+    def describe(self):
+        """The last frame taken, with the page's account of it: its age now, how old the
+        camera's delivered frame was when it was photographed, whether the camera had
+        delivered a new frame since the photograph before, and the camera's settings."""
+        m = self.meta
+        media = m.get("mt") if isinstance(m.get("mt"), (int, float)) else None
+        return {
+            "want": self.want,
+            "kind": self.kind,
+            "bytes": len(self.frame) if self.frame else 0,
+            "sha256": m.get("sha"),
+            "received_at": m.get("at"),
+            "age_s": round(time.time() - m["at"], 3) if "at" in m else None,
+            "media_time": media,
+            "presented_frames": m.get("pf") if isinstance(m.get("pf"), (int, float)) else None,
+            "frame_age_ms": round(m["g"] - m["fe"], 1) if isinstance(m.get("fe"), (int, float)) and isinstance(m.get("g"), (int, float)) else None,
+            "same_frame_as_last": (media == self.prev_media) if media is not None and self.prev_media is not None else None,
+            "settings": m.get("st"),
+        }
 
     def ask(self, kind, torch, wait):
         self.kind, self.torch = kind, torch
@@ -56,12 +85,22 @@ class Frames:
         self.event.clear()
         return self.event.wait(wait)
 
-    def take(self, want, frame):
+    def take(self, want, frame, meta=None):
         if int(want) != self.want or self.event.is_set():
             return False  # a frame of an earlier request, or a second one: dropped
+        self.prev_media = self.meta.get("mt")
         self.frame = frame
+        self.meta = meta or {}
+        self.meta["at"] = time.time()
+        self.meta["sha"] = hashlib.sha256(frame).hexdigest()
         self.event.set()
         return True
+
+    def stale(self, fresh):
+        """Whether the frame taken is a frame the camera delivered more than `fresh` ms
+        before it was photographed — when the page could tell (it says so when it cannot)."""
+        age = self.describe()["frame_age_ms"]
+        return fresh is not None and age is not None and age > fresh
 
 
 FRAMES = Frames()
@@ -72,9 +111,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def _send(self, code, body=b"", ctype="application/json"):
+    def _send(self, code, body=b"", ctype="application/json", extra=None):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -94,6 +135,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, json.dumps({"want": FRAMES.want, "kind": FRAMES.kind, "torch": FRAMES.torch,
                                         "decode": FRAMES.decode, "record": FRAMES.record, "zoom": FRAMES.zoom, "ev": FRAMES.ev, "exp": FRAMES.exp, "iso": FRAMES.iso,
                                         "crop": FRAMES.crop, "native": FRAMES.native, "mark": FRAMES.mark, "px": FRAMES.px}).encode())
+        elif path == "/last.json":
+            self._send(200, json.dumps(FRAMES.describe()).encode())
         else:
             self._send(404, b'{"error": "not here"}')
 
@@ -101,7 +144,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path)
         query = urllib.parse.parse_qs(url.query)
         length = int(self.headers.get("Content-Length", "0"))
-        if url.path not in ("/frame", "/cmd", "/decodes", "/grab", "/capabilities") or "empty" in query:
+        if url.path not in ("/frame", "/cmd", "/decodes", "/grab", "/capabilities", "/last.json") or "empty" in query:
             print("%s %s %s %d bytes" % (time.strftime("%H:%M:%S"), self.command, url.path, length), flush=True)
         if url.path == "/grab":
             wait = int(query.get("wait", ["15"])[0])
@@ -113,9 +156,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 FRAMES.zoom = float(query["zoom"][0])
             if "ev" in query:
                 FRAMES.ev = float(query["ev"][0])
+            if "exp" in query:
+                FRAMES.exp = None if query["exp"][0] == "auto" else float(query["exp"][0])
+            if "iso" in query:
+                FRAMES.iso = None if query["iso"][0] == "auto" else float(query["iso"][0])
+            asked = time.time()
             if not FRAMES.ask(query.get("kind", ["video"])[0], torch, wait):
                 return self._send(504, b'{"error": "no frame came: is the page open in the phone\'s browser?"}')
-            return self._send(200, FRAMES.frame, "image/jpeg")
+            info = FRAMES.describe()
+            info["host_wait_s"] = round(time.time() - asked, 3)
+            fresh = float(query["fresh"][0]) if "fresh" in query and float(query["fresh"][0]) > 0 else None  # 0: whatever comes
+            if FRAMES.stale(fresh):
+                return self._send(409, json.dumps({"error": "a stale frame", "frame_age_ms": info["frame_age_ms"], "limit_ms": fresh}).encode())
+            with open(os.path.join(OUT, "last.json"), "w") as f:
+                f.write(json.dumps(info) + "\n")
+            return self._send(200, FRAMES.frame, "image/jpeg", {
+                "X-Frame-Received": str(info["received_at"]),
+                "X-Frame-Age-Ms": str(info["frame_age_ms"]),
+                "X-Media-Time": str(info["media_time"]),
+                "X-Presented-Frames": str(info["presented_frames"]),
+                "X-Frame-Same-As-Last": str(info["same_frame_as_last"]),
+                "X-Host-Wait-S": str(info["host_wait_s"]),
+                "X-Frame-Sha256": info["sha256"],
+                "X-Settings": json.dumps(info["settings"]),
+            })
         if url.path == "/frame":
             if "empty" in query:
                 self.rfile.read(length)
@@ -123,7 +187,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             body = self.rfile.read(length)
             if not body:
                 return self._send(409, b'{"taken": false, "why": "empty"}')
-            ok = FRAMES.take(query.get("want", ["0"])[0], body)
+            def num(name):
+                # the page writes what it has; a value it lacks arrives as text and is kept as nothing
+                try:
+                    return float(query[name][0]) if name in query else None
+                except ValueError:
+                    return None
+
+            try:
+                settings = json.loads(query["st"][0]) if "st" in query else None
+            except ValueError:
+                settings = None
+            ok = FRAMES.take(query.get("want", ["0"])[0], body,
+                             {"fe": num("fe"), "mt": num("mt"), "pf": num("pf"), "g": num("g"), "st": settings})
             return self._send(200 if ok else 409, json.dumps({"taken": ok}).encode())
         if url.path == "/control":
             self.rfile.read(length)

@@ -481,6 +481,54 @@ The same day, on the microphone example, the accelerator was measured rather tha
 `FLASH_ACR` `0x00000005` after embassy's `init`; the decimator's reader busy 32 ms of 131
 without it and 20–22 with ([`docs/microphones.md`](docs/microphones.md), "What it costs").
 
+### Test Date: 2026-12-26 — the camera's rig, from markers, and the audit
+
+Nobody at the panel; one hold on `f469-specter-film`, signed
+`specter-diy#240~est=8h~optical-hil-qualification`, taken 2026-12-25 21:07 local and released
+at the end of the session. Firmware `panel_bench` as `main` at `4dbd7c8` built it, and the
+card `calib_card`. The whole record is
+[`docs/evidence/calibration-2026-12-26.md`](docs/evidence/calibration-2026-12-26.md).
+
+| What | Seen |
+|---|---|
+| A rig solved from the card's markers | two places of the camera (zoom 1.0 and 1.3), 0.06 to 0.29 px out; every ruler tick found |
+| The audit at one place | a pass against the next: 14 `same`, 1 `undecided` |
+| The audit across two places, each run through its own rig | 11 `same`, 2 `undecided`, 2 `different` |
+| The audit, a rig from markers against one from the lit region | 14 `different`: two kinds of rig do not compare |
+| The fifteen cards on five runs, three firmware versions | no difference between the firmware that this camera can see; the grey axis, the ramps and the bars read otherwise than on 2026-12-21, for the camera's sake |
+
+Not run: the regression re-run as the camera note sets it (`panel_bench_565`, `dsi_pattern`,
+`qr_static`, `qr_stream`, `latency`) — the camera stands at 0.85 to 1.5 camera pixels for
+one of the panel's; gamma, the primaries as ratios, tear as a number, PWM.
+
+### Test Date: 2026-12-26, later — the defect cards, and the panel's qualification cards
+
+Nobody at the panel; the same seat under the session that followed. Firmware from this
+branch with the gate's branch merged: `defect_cards` (SHA-256 `a17e5daf…`), and the
+examples `panel_regs`, `read_one`, `read_spaced`, `read_with_picture`, `sleep_wake` and
+`landscape_cards`, rebuilt and flashed one after the other. The camera at zoom 1.0 and
+1.2, exposure compensation −1.5, a rig from the good card's markers at each. The records
+are [`docs/evidence/defect-cards-2026-12-26.md`](docs/evidence/defect-cards-2026-12-26.md)
+and [`docs/evidence/nt35510-qualification-2026-12-26.md`](docs/evidence/nt35510-qualification-2026-12-26.md).
+
+| What | Seen |
+|---|---|
+| The defect cards, eighteen, at two places of the camera | 36 of 36 verdicts as the cards say |
+| A card one, two, five pixels to the right | 1.01–1.04, 1.96–1.98, 4.96–4.97 px; the floor 0.07–0.10 px |
+| A line of blue on the first row; a row and a column that never light | 11–15 levels bluer; 0.7–2.6 % darker |
+| A stale screen; a torn one | the card before it; 8 of 8 photographs torn at each place, 38–382 rows split |
+| The good card, three holds | never found defective; its place σ 0.02–0.035 px over twenty photographs a hold |
+| Register reads, alone, spaced, back to back with a picture up | 1 of 1, 10 of 10, 120 of 120 answered; `0x0A` = `9c` every time; the window `0..479`, `0..799` |
+| The picture after the back-to-back reads | 11 photographs `same` as before — taken after the reads had ended (6.3 s of reads, the first photograph 8 s in) |
+| The picture while the back-to-back reads run | **torn, on this build**: a recording and 48 photographs from the hold's first moment (2026-12-26, evening) — eight tears, one to a round, 0.29–0.34 s each, the time of the round's fifteen reads; whole before, between rounds and after. `docs/evidence/nt35510-tear-2026-12-26.md`. The morning's "not seen again" was a sampling fault: `follow` waited 8 s into a hold whose event lasts 6.3 s; `--many` now photographs from 0.1 s in |
+| One read, and ten a second apart, with the picture up | no frame torn in a 27-frames-a-second recording (0 of 121, 0 of 351; every read's line on the host's clock): the tear is a burst's |
+| Where the tear begins (`read_cadence`, 2026-12-26, evening) | fifteen reads at 22, 30, 42, 62, 82, 122, 222 ms a read as designed, one recording at 30 frames a second: torn through at 22, 30 and 42 ms (10 of 10, 14 of 16, 8 of 17); no burst torn through from 62 ms on (single frames touched); whole in every pause. The line is between 42 and 62 ms for this camera; the host's clock on that run moved in 104 ms steps |
+| Sleep and wake | asleep and awake-unconfigured the panel dark; after, `same` as before |
+
+Not run: the defect cards repeated at one place (the false-alarm rate is from six good
+photographs); the landscape cards against a render of their own (there is none); anything
+at the panel's pixel pitch beyond *that a one-pixel defect is there*.
+
 ### Test Date: 2026-03-26
 
 Testing performed by the **micronuts** firmware (Amperstrand/micronuts), which depends on this BSP for display, SDRAM, and touch initialization. The BSP's own test suite is built but not yet run independently on hardware.

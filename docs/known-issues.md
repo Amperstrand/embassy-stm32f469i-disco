@@ -193,6 +193,19 @@ See [USB-GUIDE.md](USB-GUIDE.md) for full USB CDC setup instructions.
 
 The `sdio_raw_test` example that this section once named does not exist in this tree (an AGENTS.md architecture map listed it; it never landed). SDIO is out of scope for the primary wallet use case.
 
+## The Camera's White Balance Moves After a Change of Zoom
+
+The bench's phone sets its own exposure and white balance, and after a change of zoom the
+white balance keeps moving for a minute and more while the track's settings read the same
+(`et`, `iso` unchanged). On 2026-12-26, at zoom 1.2: the mean colour of the good card
+RGB 105, 99, 102 for the first hold and 94, 100, 105 for the next two, each steady in
+itself; a comparison across the two finds the unchanged card `different`. `benchrun.py`
+now waits after a change until the picture's mean colour stands still (two frames two
+seconds apart, at most 40 s) and says how long it waited; `opticalhil.py repeat` should
+still be given one card (`--pattern`) and floors taken from one hold when a run changed
+the camera's settings. The still camera's own photograph remains unusable (it waits for
+ever on a dark scene). See [`panel-cam.md`](panel-cam.md#the-defect-cards-and-what-the-camera-saw).
+
 ## Related Documentation
 
 - [USB Guide](USB-GUIDE.md) - USB OTG FS setup and CDC-ACM

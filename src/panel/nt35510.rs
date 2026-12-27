@@ -263,8 +263,17 @@ impl DsiPanel for Nt35510Panel {
                     return Err(DisplayInitError::PanelInit);
                 }
             },
-            cols: Self::ACTIVE_WIDTH,
-            rows: Self::ACTIVE_HEIGHT,
+            // With MV set the panel's long axis is its columns: ST's and Zephyr's
+            // drivers give landscape CASET 0..799 and RASET 0..479, and the panel
+            // reads it back so.
+            cols: match orientation.nt35510_mode() {
+                nt35510::Mode::Portrait => Self::ACTIVE_WIDTH,
+                nt35510::Mode::Landscape => Self::ACTIVE_HEIGHT,
+            },
+            rows: match orientation.nt35510_mode() {
+                nt35510::Mode::Portrait => Self::ACTIVE_HEIGHT,
+                nt35510::Mode::Landscape => Self::ACTIVE_WIDTH,
+            },
         };
         panel
             .init_with_config(&mut dsi_adapter, &mut delay, config)
