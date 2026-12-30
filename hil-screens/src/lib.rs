@@ -553,7 +553,7 @@ pub mod sink {
         /// A panel filled with black.
         pub fn new() -> Self {
             Self {
-                pixels: std::vec::from_elem(colors::BLACK, (WIDTH * HEIGHT) as usize),
+                pixels: std::vec![colors::BLACK; (WIDTH * HEIGHT) as usize],
             }
         }
 
