@@ -49,6 +49,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `hil-screens`: `PanelSink::new` fills the black panel with `std::vec!` where it called
+  `std::vec::from_elem`, deprecated by the stable toolchain (1.101.0, 2026-12-22): the
+  clippy of the `hil-screens` job of CI, under `-D warnings`, fails on it since, on every
+  branch (seen 2026-12-30). The same pixels, the same length; no behaviour changes.
+
 - The camera tools (`tools/panel-cam`), found by tests on inputs whose truth is known:
   - `panelmeasure.frame_quad` had never read the panel's frame aright — left and top at
     the line 10 px in, right and bottom some 40 px outside it (31 px at the corners on a
