@@ -132,6 +132,9 @@ run_usb_cdc_test.sh    — st-flash based runner (USB CDC connectivity test)
 - Touch: FT6X06 capacitive touch via I2C1 (PB8=SCL, PB9=SDA)
 - USB: OTG FS (PA11=DM, PA12=DP) — CDC-ACM
 
+Where each fact of the board lives, and how a project consumes it without
+restating it: [docs/board-facts.md](docs/board-facts.md).
+
 ## Key Dependencies
 
 What `Cargo.lock` resolves at `main`, read by a tool and never typed from

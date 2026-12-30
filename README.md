@@ -104,10 +104,9 @@ This package is where the STM32F469I-DISCO's facts live — its pins
 ([`PIN-CONSUMPTION.md`](docs/PIN-CONSUMPTION.md)), its panels and their timing,
 its known issues, its clock pitfalls, its Renode platform, its HIL contract, its
 camera bench, the evidence ledger in `AGENTS.md` — once; the projects on the
-board point here instead of restating them. [The handbook's page on the
-board](https://github.com/Amperstrand/hackathon-tooling/blob/main/docs/handbook/board-stm32f469i-disco.md)
-maps where each fact is and lists the fleet's pins. Learn something about the
-board? File it here first.
+board point here instead of restating them. [The page of where each fact
+lives](docs/board-facts.md) maps it and lists the fleet's pins. Learn something
+about the board? File it here first.
 
 - **MCU**: STM32F469NIH6 (Cortex-M4F, 180 MHz)
 - **Display**: 480x800 LCD via DSI/LTDC, RGB888 by default (RGB565 optional); NT35510 (B08) or OTM8009A

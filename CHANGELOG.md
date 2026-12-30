@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tools/panel-cam/tests`: 26 tests of the camera tools without a camera — every measure
   on its own render, and the geometry on photographs made from the renders at known
   places. Run in CI by the `hil-screens` job after it writes the renders.
+- `docs/board-facts.md`: where each fact of the board lives in this package and how a
+  project consumes it without restating it — the pins, the panels, the clocks, the Renode
+  platform, the HIL contract, the camera bench, the evidence ledger — with the fleet's
+  pins as they stood on 2026-12-23. Lifted on 2026-12-30 from the organisation's handbook
+  (private), so that a visitor of this repository can read it; the README and `AGENTS.md`
+  point at it.
 
 ### Changed
 
