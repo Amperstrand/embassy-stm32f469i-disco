@@ -158,12 +158,15 @@ pub(crate) struct PanelTiming {
 
 /// The panel's timing in the orientation asked for.
 ///
-/// Landscape is a panel's own affair, per its header: the NT35510's landscape
-/// is its portrait with horizontal and vertical exchanged ("NT35510_800X480_HSYNC
-/// = NT35510_480X800_VSYNC", stm32-nt35510.h L157-L162), while the OTM8009A's
-/// is the same numbers both ways ("OTM8009A_800X480_HSYNC =
-/// OTM8009A_480X800_HSYNC", stm32-otm8009a/otm8009a.h L155-L160). The active
-/// area turns with the orientation for both.
+/// The active area turns with the orientation; the porches are the portrait ones
+/// both ways. That is what the OTM8009A's header says of it
+/// ("OTM8009A_800X480_HSYNC = OTM8009A_480X800_HSYNC",
+/// stm32-otm8009a/otm8009a.h L155-L160), and it is what the NT35510 takes. Its
+/// header's "NT35510_800X480_*" macros (stm32-nt35510.h L157-L162) are the
+/// portrait porches exchanged — four hundred and twenty pixel clocks of blanking
+/// to a line and seventy lines to a frame — and a stream so timed lights
+/// nothing: the panel answers its registers and shows black (2026-12-25, eight
+/// interventions by register, not one of them a picture).
 pub(crate) fn panel_timing(
     controller: LcdController,
     orientation: DisplayOrientation,
@@ -182,36 +185,9 @@ pub(crate) fn panel_timing(
     };
     if orientation == DisplayOrientation::Landscape {
         let portrait = ltdc;
-        let (active_width, active_height) = (portrait.active_height, portrait.active_width);
-        let (h_sync, h_back_porch, h_front_porch, v_sync, v_back_porch, v_front_porch) =
-            if controller == LcdController::Nt35510 {
-                (
-                    portrait.v_sync,
-                    portrait.v_back_porch,
-                    portrait.v_front_porch,
-                    portrait.h_sync,
-                    portrait.h_back_porch,
-                    portrait.h_front_porch,
-                )
-            } else {
-                (
-                    portrait.h_sync,
-                    portrait.h_back_porch,
-                    portrait.h_front_porch,
-                    portrait.v_sync,
-                    portrait.v_back_porch,
-                    portrait.v_front_porch,
-                )
-            };
         ltdc = LtdcConfiguration {
-            active_width,
-            active_height,
-            h_sync,
-            h_back_porch,
-            h_front_porch,
-            v_sync,
-            v_back_porch,
-            v_front_porch,
+            active_width: portrait.active_height,
+            active_height: portrait.active_width,
             ..portrait
         };
     }
